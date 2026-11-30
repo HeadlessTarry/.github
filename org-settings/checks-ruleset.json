@@ -16,7 +16,7 @@
     {
       "actor_id": 3282290,
       "actor_type": "Integration",
-      "bypass_mode": "exempt"
+      "bypass_mode": "always"
     }
   ],
   "rules": [

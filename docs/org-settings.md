@@ -7,8 +7,10 @@ The `HeadlessTarry` org enforces branch rules and the Actions SHA-pinning policy
 | Setting | Scope | Rules | Bypass |
 |---|---|---|---|
 | **Pull Requests are Mandatory** ruleset | Default branch of every repo | Pull request required: 1 approval, squash merge only, stale reviews dismissed, threads resolved | `OrganizationAdmin` (always), `headlesstarry-release-manager` (exempt) |
-| **Required Checks** ruleset | Default branch of every repo | `🚦 Required Checks` (from GitHub Actions) and `SonarCloud Code Analysis` (from SonarQube Cloud) must pass, on a branch that is up to date | `headlesstarry-release-manager` (exempt) only |
+| **Required Checks** ruleset | Default branch of every repo | `🚦 Required Checks` (from GitHub Actions) and `SonarCloud Code Analysis` (from SonarQube Cloud) must pass, on a branch that is up to date | `headlesstarry-release-manager` (always) only |
 | Actions permissions | Every repo | `sha_pinning_required: true`: actions and reusable workflows must be referenced by full commit SHA | None |
+
+These match the Token-Effort Baseline's [Org-level settings](https://github.com/HeadlessTarry/Token-Effort/blob/main/docs/golden-path/baseline.md#-org-level-settings-set-once), with two deliberate differences. The checks ruleset starts `disabled` (see below). The review ruleset also sets `require_extra_approval_for_unattributed_changes: true` and `required_reviewers: []`, which the live ruleset already has, so updating it does not silently change them.
 
 There is no merge queue rule. The Team plan offers no merge queue for private repos.
 
@@ -26,7 +28,7 @@ The checks ruleset blocks every merge into a repo whose CI does not emit `🚦 R
 
 ## 🚀 Applying
 
-The maintainer runs this, because it needs a token with the `admin:org` scope:
+The maintainer runs this, because it needs a token with the `admin:org` scope. `--dry-run` needs it too, because it still reads the org's current rulesets and Actions policy:
 
 ```bash
 gh auth refresh -h github.com -s admin:org
