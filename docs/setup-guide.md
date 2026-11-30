@@ -64,53 +64,28 @@ Also add the following **variable** (**Settings** → **Secrets and variables** 
 4. Check **Allow auto-merge**
 5. Set the default merge method to **Squash merge**
 
-## Step 5: Configure repository rulesets
+## 🛡️ Step 5: Rely on the org rulesets
 
-The `HeadlessTarry` organization has an org-level ruleset called "Pull Requests are Mandatory" that requires pull requests for changes to `main`. This ruleset must be configured correctly for auto-merge to work.
+Branch rules are set once, at org level, for every repository. Do not create repository rulesets for them. See [org-settings.md](org-settings.md) for the full configuration and how it is applied.
 
-### Required configuration
+- **Pull Requests are Mandatory** requires a pull request, with one approval, for changes to the default branch. Its only bypass actors are **OrganizationAdmin** and the `headlesstarry-release-manager` GitHub App.
+- **Required Checks** requires `🚦 Required Checks` and `SonarCloud Code Analysis` to pass on an up-to-date branch. Its only bypass actor is `headlesstarry-release-manager`. Your CI must emit a job named `🚦 Required Checks`.
 
-1. Go to **Settings** → **Rules** → **Rulesets** (or **Organization Settings** → **Rules** → **Rulesets** for org-level rules)
-2. Find the "Pull Requests are Mandatory" ruleset and edit it
-3. Ensure the following rules are enabled:
-   - **Require a pull request before merging** — requires all changes to go through a PR
-   - **Require review from code owners** — optional, if you use CODEOWNERS
-4. Ensure the **Restrict updates** rule is **NOT** enabled — see below for details
+The `headlesstarry-auto-prs` GitHub App is not a bypass actor on either ruleset, and must not be added. Its approval satisfies the review rule like any reviewer's, and GitHub merges the PR once the required checks pass.
 
-### Bypass configuration
+Check which rules apply to your repository's default branch:
 
-Add the `headlesstarry-auto-prs` GitHub App to the bypass list with mode **Always allow**. This is required so the app can:
-
-- Approve PRs (bypasses "require review" rules)
-- Enable auto-merge (bypasses rules that would otherwise block the merge)
-
-Other recommended bypass actors:
-
-- **OrganizationAdmin** → **Always allow** (so org admins can always push in emergencies)
+```bash
+gh api repos/HeadlessTarry/<repo>/rules/branches/main --jq '.[] | {type, ruleset_source}'
+```
 
 ### ⚠️ Do NOT enable "Restrict updates"
 
-If you enable **Restrict updates**, auto-merge will be blocked even if the GitHub App has bypass permissions. The error message will be: *"Merging is blocked: Cannot update this protected ref."*
+If any ruleset enables **Restrict updates**, auto-merge is blocked. The error message is: *"Merging is blocked: Cannot update this protected ref."*
 
-This is because GitHub's auto-merge system uses an internal service to perform the merge, not the GitHub App's identity. The internal service does not inherit bypass permissions from the app that enabled auto-merge.
+This is because GitHub's auto-merge system uses an internal service to perform the merge, not the GitHub App's identity.
 
 The **Require a pull request before merging** rule is sufficient to prevent direct pushes to `main`.
-
-### Required status checks
-
-Also ensure you have a ruleset (or branch protection rule) requiring status checks to pass:
-
-1. Go to **Settings** → **Rules** → **Rulesets**
-2. Create or edit a ruleset targeting `main` with **Require status checks to pass before merging** enabled
-3. Add the required check names (e.g., `📦 Build Package`, or whatever your CI workflow defines)
-
-### Identifying required check names
-
-Required check names must match your CI job names exactly. To find them:
-
-1. Push a commit to `main` or open a PR
-2. Wait for CI to run
-3. In the ruleset editor's **Require status checks** section, the search box will suggest job names as you type
 
 ## Step 6: Verify the setup
 
@@ -155,7 +130,8 @@ Ensure the PR author is `dependabot[bot]`. The workflow only runs for Dependabot
 
 Verify that:
 
-- The GitHub App has bypass permissions set to **Always allow** (not "Allow for pull request only") on all applicable rulesets
+- The PR shows an approval from `headlesstarry-auto-prs[bot]`
+- Your CI emits `🚦 Required Checks`, and it and `SonarCloud Code Analysis` have passed on an up-to-date branch
 - **Restrict updates** is not enabled on any ruleset targeting `main`
 - **Allow auto-merge** is enabled in repository settings
 

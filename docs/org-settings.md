@@ -1,0 +1,80 @@
+# 🏛️ Org Rulesets and Actions Policy
+
+The `HeadlessTarry` org enforces branch rules and the Actions SHA-pinning policy once, at org level, for every repo. The payloads live in `org-settings/`, and `scripts/apply-org-settings.sh` applies them.
+
+## 📋 What is configured
+
+| Setting | Scope | Rules | Bypass |
+|---|---|---|---|
+| **Pull Requests are Mandatory** ruleset | Default branch of every repo | Pull request required: 1 approval, squash merge only, stale reviews dismissed, threads resolved | `OrganizationAdmin` (always), `headlesstarry-release-manager` (exempt) |
+| **Required Checks** ruleset | Default branch of every repo | `🚦 Required Checks` (from GitHub Actions) and `SonarCloud Code Analysis` (from SonarQube Cloud) must pass, on a branch that is up to date | `headlesstarry-release-manager` (exempt) only |
+| Actions permissions | Every repo | `sha_pinning_required: true`: actions and reusable workflows must be referenced by full commit SHA | None |
+
+There is no merge queue rule. The Team plan offers no merge queue for private repos.
+
+The IDs in the payloads:
+
+| ID | Actor |
+|---|---|
+| `3282290` | `headlesstarry-release-manager` GitHub App |
+| `15368` | GitHub Actions app, the source of `🚦 Required Checks` |
+| `12526` | `sonarqubecloud` app, the source of `SonarCloud Code Analysis` |
+
+## ⚠️ Activating the checks ruleset
+
+The checks ruleset blocks every merge into a repo whose CI does not emit `🚦 Required Checks`. Activate it only when every repo emits that check. Until then the script creates it as `disabled`. Org rulesets on the Team plan cannot use `evaluate` mode.
+
+## 🚀 Applying
+
+The maintainer runs this, because it needs a token with the `admin:org` scope:
+
+```bash
+gh auth refresh -h github.com -s admin:org
+./scripts/apply-org-settings.sh --dry-run          # print what would be sent
+./scripts/apply-org-settings.sh                    # checks ruleset stays disabled
+./scripts/apply-org-settings.sh --activate-checks  # once every repo emits 🚦 Required Checks
+```
+
+The script is safe to rerun. It updates a ruleset that already has the same name rather than creating a second one, and an existing checks ruleset keeps its enforcement unless `--activate-checks` is passed.
+
+## 🔧 The exact `gh api` commands
+
+The script runs these commands. Run them by hand if you need to.
+
+List the org rulesets, to find an existing ruleset's ID:
+
+```bash
+gh api --paginate orgs/HeadlessTarry/rulesets
+```
+
+Create a ruleset, or update one by ID:
+
+```bash
+gh api -X POST orgs/HeadlessTarry/rulesets --input org-settings/review-ruleset.json
+gh api -X POST orgs/HeadlessTarry/rulesets --input org-settings/checks-ruleset.json
+gh api -X PUT orgs/HeadlessTarry/rulesets/<ruleset-id> --input org-settings/review-ruleset.json
+```
+
+Require SHA pinning. The PUT requires `enabled_repositories`, so read the current policy first and send its `enabled_repositories` and `allowed_actions` back unchanged:
+
+```bash
+gh api orgs/HeadlessTarry/actions/permissions
+gh api -X PUT orgs/HeadlessTarry/actions/permissions \
+  -f enabled_repositories=<current value> \
+  -f allowed_actions=<current value> \
+  -F sha_pinning_required=true
+```
+
+## ✅ Verifying
+
+```bash
+gh api orgs/HeadlessTarry/rulesets --jq '.[] | {id, name, enforcement}'
+gh api orgs/HeadlessTarry/actions/permissions --jq .sha_pinning_required
+gh api repos/HeadlessTarry/<repo>/rules/branches/main --jq '.[] | {type, ruleset_source}'
+```
+
+The last command needs no `admin:org` scope, and shows the rules that apply to one repo's default branch.
+
+## 🧹 Per-repo rulesets
+
+Once these exist, each repo's own rulesets that duplicate them (such as a repo-level "Required Status Checks" ruleset) should be deleted. That happens in each repo's retrofit, not here.

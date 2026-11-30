@@ -1,0 +1,41 @@
+{
+  "name": "Required Checks",
+  "target": "branch",
+  "enforcement": "disabled",
+  "conditions": {
+    "repository_name": {
+      "include": ["~ALL"],
+      "exclude": []
+    },
+    "ref_name": {
+      "include": ["~DEFAULT_BRANCH"],
+      "exclude": []
+    }
+  },
+  "bypass_actors": [
+    {
+      "actor_id": 3282290,
+      "actor_type": "Integration",
+      "bypass_mode": "exempt"
+    }
+  ],
+  "rules": [
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "🚦 Required Checks",
+            "integration_id": 15368
+          },
+          {
+            "context": "SonarCloud Code Analysis",
+            "integration_id": 12526
+          }
+        ]
+      }
+    }
+  ]
+}
