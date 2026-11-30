@@ -9,23 +9,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHECKS_RULESET="$ROOT/org-settings/checks-ruleset.json"
 REVIEW_RULESET="$ROOT/org-settings/review-ruleset.json"
 
-activate_checks=false
 dry_run=false
 
 usage() {
 	cat <<EOF
-Usage: $(basename "$0") [--activate-checks] [--dry-run]
+Usage: $(basename "$0") [--dry-run]
 
-  --activate-checks  Set the checks ruleset to active. Without it, a new checks
-                     ruleset is created disabled and an existing one keeps its
-                     current enforcement.
-  --dry-run          Print each write request instead of sending it.
+  A new ruleset is created with the enforcement in its JSON file. An existing
+  ruleset keeps its live enforcement, so a ruleset disabled by hand stays
+  disabled.
+
+  --dry-run  Print each write request instead of sending it.
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
-	--activate-checks) activate_checks=true ;;
 	--dry-run) dry_run=true ;;
 	-h | --help)
 		usage
@@ -50,25 +49,21 @@ send() {
 	fi
 }
 
-# upsert_ruleset FILE [ENFORCEMENT]: creates the org ruleset named in FILE, or
-# updates the one with that name. ENFORCEMENT overrides the enforcement; when it
-# is empty, an existing ruleset keeps its live enforcement.
+# upsert_ruleset FILE: creates the org ruleset named in FILE, or updates the one
+# with that name. An existing ruleset keeps its live enforcement.
 upsert_ruleset() {
-	local file="$1" enforcement="${2:-}" name id body
+	local file="$1" name id enforcement body
 	name="$(jq -r .name "$file")"
 	id="$(gh api --paginate "orgs/$ORG/rulesets" | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')"
 
 	if [[ -n "$id" ]]; then
-		if [[ -z "$enforcement" ]]; then
-			enforcement="$(gh api "orgs/$ORG/rulesets/$id" --jq .enforcement)"
-		fi
+		enforcement="$(gh api "orgs/$ORG/rulesets/$id" --jq .enforcement)"
 		body="$(jq --arg e "$enforcement" '.enforcement = $e' "$file")"
 		echo "Updating ruleset '$name' ($id), enforcement $enforcement"
 		send PUT "orgs/$ORG/rulesets/$id" <<<"$body"
 	else
-		body="$(jq --arg e "$enforcement" 'if $e != "" then .enforcement = $e else . end' "$file")"
-		echo "Creating ruleset '$name', enforcement $(jq -r .enforcement <<<"$body")"
-		send POST "orgs/$ORG/rulesets" <<<"$body"
+		echo "Creating ruleset '$name', enforcement $(jq -r .enforcement "$file")"
+		send POST "orgs/$ORG/rulesets" <"$file"
 	fi
 }
 
@@ -83,10 +78,6 @@ require_sha_pinning() {
 	send PUT "orgs/$ORG/actions/permissions" <<<"$body"
 }
 
-upsert_ruleset "$REVIEW_RULESET" active
-if [[ "$activate_checks" == true ]]; then
-	upsert_ruleset "$CHECKS_RULESET" active
-else
-	upsert_ruleset "$CHECKS_RULESET"
-fi
+upsert_ruleset "$REVIEW_RULESET"
+upsert_ruleset "$CHECKS_RULESET"
 require_sha_pinning

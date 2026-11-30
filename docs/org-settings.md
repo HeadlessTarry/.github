@@ -10,7 +10,7 @@ The `HeadlessTarry` org enforces branch rules and the Actions SHA-pinning policy
 | **Required Checks** ruleset | Default branch of every repo | `🚦 Required Checks` (from GitHub Actions) and `SonarCloud Code Analysis` (from SonarQube Cloud) must pass, on a branch that is up to date | `headlesstarry-release-manager` (always) only |
 | Actions permissions | Every repo | `sha_pinning_required: true`: actions and reusable workflows must be referenced by full commit SHA | None |
 
-These match the Token-Effort Baseline's [Org-level settings](https://github.com/HeadlessTarry/Token-Effort/blob/main/docs/golden-path/baseline.md#-org-level-settings-set-once), with two deliberate differences. The checks ruleset starts `disabled` (see below). The review ruleset also sets `require_extra_approval_for_unattributed_changes: true` and `required_reviewers: []`, which the live ruleset already has, so updating it does not silently change them.
+These match the Token-Effort Baseline's [Org-level settings](https://github.com/HeadlessTarry/Token-Effort/blob/main/docs/golden-path/baseline.md#-org-level-settings-set-once), with one deliberate difference: the review ruleset also sets `require_extra_approval_for_unattributed_changes: true` and `required_reviewers: []`, which the live ruleset already has, so updating it does not silently change them.
 
 There is no merge queue rule. The Team plan offers no merge queue for private repos.
 
@@ -22,9 +22,14 @@ The IDs in the payloads:
 | `15368` | GitHub Actions app, the source of `🚦 Required Checks` |
 | `12526` | `sonarqubecloud` app, the source of `SonarCloud Code Analysis` |
 
-## ⚠️ Activating the checks ruleset
+## ⚠️ Disabling the checks ruleset until repos are retrofitted
 
-The checks ruleset blocks every merge into a repo whose CI does not emit `🚦 Required Checks`. Activate it only when every repo emits that check. Until then the script creates it as `disabled`. Org rulesets on the Team plan cannot use `evaluate` mode.
+The checks ruleset is `active` in its payload, because that is the intended state. While it is active it blocks every merge into a repo whose CI does not emit `🚦 Required Checks`, and org admins cannot bypass it. Until every repo emits that check, disable it by hand straight after the script creates it, and enable it again once they all do. Org rulesets on the Team plan cannot use `evaluate` mode.
+
+```bash
+gh api orgs/HeadlessTarry/rulesets --jq '.[] | select(.name == "Required Checks") | .id'
+gh api -X PUT orgs/HeadlessTarry/rulesets/<id> -f enforcement=disabled   # or active, to enable it
+```
 
 ## 🚀 Applying
 
@@ -32,12 +37,11 @@ The maintainer runs this, because it needs a token with the `admin:org` scope. `
 
 ```bash
 gh auth refresh -h github.com -s admin:org
-./scripts/apply-org-settings.sh --dry-run          # print what would be sent
-./scripts/apply-org-settings.sh                    # checks ruleset stays disabled
-./scripts/apply-org-settings.sh --activate-checks  # once every repo emits 🚦 Required Checks
+./scripts/apply-org-settings.sh --dry-run   # print what would be sent
+./scripts/apply-org-settings.sh
 ```
 
-The script is safe to rerun. It updates a ruleset that already has the same name rather than creating a second one, and an existing checks ruleset keeps its enforcement unless `--activate-checks` is passed.
+The script is safe to rerun. It updates a ruleset that already has the same name rather than creating a second one. An existing ruleset keeps its live enforcement, so a checks ruleset disabled by hand stays disabled.
 
 ## 🔧 The exact `gh api` commands
 

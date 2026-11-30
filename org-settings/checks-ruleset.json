@@ -1,7 +1,7 @@
 {
   "name": "Required Checks",
   "target": "branch",
-  "enforcement": "disabled",
+  "enforcement": "active",
   "conditions": {
     "repository_name": {
       "include": ["~ALL"],
