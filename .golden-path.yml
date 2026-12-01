@@ -1,0 +1,3 @@
+---
+golden-paths: []  # no golden path: this repo holds only shell, JSON, YAML and Markdown
+release-scheme: none

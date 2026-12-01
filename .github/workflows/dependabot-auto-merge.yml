@@ -1,0 +1,16 @@
+---
+name: Auto-Merge
+
+on:  # yamllint disable-line rule:truthy
+  # zizmor: ignore[dangerous-triggers] the called workflow never checks out or runs pull request code (the auto-merge-never-runs-pr-code hook enforces it)
+  pull_request_target:
+    types: [opened, synchronize]
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@25604f1ac52b99d8e1cf6be00d1535dd5eabcfc1
+    permissions: {}
+    secrets:
+      AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}

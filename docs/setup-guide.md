@@ -7,31 +7,36 @@ This guide walks through adding Dependabot auto-merge to a repository in the `He
 - Repository must be in the `HeadlessTarry` organization
 - You must have admin access to the repository
 - The repository must have CI checks defined in a GitHub Actions workflow
-- The `headlesstarry-auto-prs` GitHub App must be installed on the repository (see [Step 2](#step-2-install-the-github-app))
+- The `headlesstarry-auto-prs` GitHub App must be installed on the repository (see [Step 2](#-step-2-install-the-github-app))
 
-## Step 1: Add the stub workflow
+## 🧩 Step 1: Add the caller workflow
 
-Create `.github/workflows/auto-merge.yml` in your repository with the following content, replacing `<full-commit-sha>` with the latest commit SHA from the roster repo:
+Create `.github/workflows/auto-merge.yml` in your repository with the following content, replacing `<full-commit-sha>` with the latest commit SHA from this repo:
 
-    ```yaml
-    ---
-    name: Auto-Merge
+```yaml
+---
+name: Auto-Merge
 
-    on:
-      pull_request_target:
-        types: [opened, synchronize]
+on:  # yamllint disable-line rule:truthy
+  # zizmor: ignore[dangerous-triggers] the called workflow in HeadlessTarry/.github never checks out or runs pull request code; it only reads the PR number to approve and auto-merge Dependabot PRs
+  pull_request_target:
+    types: [opened, synchronize]
 
-    jobs:
-      auto-merge:
-        uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@<full-commit-sha>
-        permissions: {}
-        secrets:
-          AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
-    ```
+permissions: {}
+
+jobs:
+  auto-merge:
+    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@<full-commit-sha>
+    permissions: {}
+    secrets:
+      AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
+```
+
+This matches the caller in the Token-Effort [Baseline](https://github.com/HeadlessTarry/Token-Effort/blob/main/docs/golden-path/baseline.md#-ci). This repo's `auto-merge-never-runs-pr-code` hook keeps the `dangerous-triggers` suppression true.
 
 To find the latest commit SHA, visit [HeadlessTarry/.github](https://github.com/HeadlessTarry/.github) and copy the full commit hash from the latest commit on the `main` branch.
 
-## Step 2: Install the GitHub App
+## 🧩 Step 2: Install the GitHub App
 
 The `headlesstarry-auto-prs` GitHub App is required for approving Dependabot PRs and enabling auto-merge. GitHub's built-in `GITHUB_TOKEN` cannot approve PRs on the same repository.
 
@@ -40,23 +45,23 @@ The `headlesstarry-auto-prs` GitHub App is required for approving Dependabot PRs
 3. Select the repository (or all repositories)
 4. Grant the requested permissions
 
-## Step 3: Add repository secrets
+## 🧩 Step 3: Add repository secrets
 
 Add the following secrets to your repository (**Settings** → **Secrets and variables** → **Actions** → **New repository secret**):
 
 | Secret name | Value |
-|---|---|
+| --- | --- |
 | `AUTO_PRS_PRIVATE_KEY` | The PEM private key for the `headlesstarry-auto-prs` GitHub App |
 
 Also add the following **variable** (**Settings** → **Secrets and variables** → **Actions** → **Variables** tab → **New repository variable**):
 
 | Variable name | Value |
-|---|---|
+| --- | --- |
 | `AUTO_PRS_CLIENT_ID` | The Client ID of the `headlesstarry-auto-prs` GitHub App (starts with `Iv`) |
 
 > **Note:** If you're retrofitting an org that has multiple consumer repos, these can also be configured as **organization secrets/variables** (accessible to all repos) rather than per-repo. The reusable workflow resolves them from the calling repository's context.
 
-## Step 4: Enable auto-merge in repository settings
+## 🧩 Step 4: Enable auto-merge in repository settings
 
 1. Go to your repository on GitHub
 2. Navigate to **Settings** → **General**
@@ -87,7 +92,7 @@ This is because GitHub's auto-merge system uses an internal service to perform t
 
 The **Require a pull request before merging** rule is sufficient to prevent direct pushes to `main`.
 
-## Step 6: Verify the setup
+## 🧩 Step 6: Verify the setup
 
 1. Wait for Dependabot to create a PR (or trigger one manually by updating a dependency)
 2. Check that the **Auto-Merge** workflow runs on the PR
@@ -102,14 +107,14 @@ The **Require a pull request before merging** rule is sufficient to prevent dire
 This error means the `GITHUB_TOKEN` is being used for the approval step instead of the GitHub App token. Ensure:
 
 - The reusable workflow references `${{ secrets.AUTO_PRS_PRIVATE_KEY }}` (not `GITHUB_TOKEN`) for the approval step
-- The stub workflow passes the secret through: `secrets: AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}`
+- The caller workflow passes the secret through: `secrets: AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}`
 
 ### "The 'private-key' input must be set to a non-empty string"
 
 The `AUTO_PRS_PRIVATE_KEY` secret is not accessible to the workflow. For reusable workflows, secrets must be explicitly declared and passed through — they are not inherited automatically. Ensure:
 
 - The reusable workflow declares `secrets: AUTO_PRS_PRIVATE_KEY: required: true` in `workflow_call`
-- The stub workflow passes the secret: `secrets: AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}`
+- The caller workflow passes the secret: `secrets: AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}`
 - The secret exists as an **organization secret** or **repository secret** on the consumer repo
 
 ### "At least 1 approving review is required by reviewers with write access"
@@ -137,6 +142,6 @@ Verify that:
 
 ### New version of the reusable workflow
 
-Dependabot will automatically create a PR to bump the SHA in your stub workflow. That PR will go through the auto-merge system itself, using the old pinned version. Once merged, future PRs will use the new version.
+Dependabot will automatically create a PR to bump the SHA in your caller workflow. That PR will go through the auto-merge system itself, using the old pinned version. Once merged, future PRs will use the new version.
 
 Because Dependabot PRs come from a fork, the workflow uses `pull_request_target` (not `pull_request`) so it runs in the context of the base repository and has access to secrets.
