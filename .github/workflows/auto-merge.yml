@@ -13,16 +13,22 @@ jobs:
   auto-merge:
     name: 🔄 Auto-Merge
     runs-on: ubuntu-latest
-    # Pre-existing finding, suppressed: hardening the check changes which PRs are approved, out of scope for HeadlessTarry/.github#1.
-    if: github.actor == 'dependabot[bot]'  # zizmor: ignore[bot-conditions]
+    # Dependabot must have opened the PR and sent this event, so a PR that a
+    # human has since pushed to is not approved. zizmor flags github.actor as
+    # spoofable; the event's sender is the pusher on `synchronize`.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.sender.login == 'dependabot[bot]'
     steps:
       - name: 🔑 Generate GitHub App token
         id: app-token
-        # Pre-existing github-app finding, suppressed in .github/zizmor.yml.
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
           client-id: ${{ vars.AUTO_PRS_CLIENT_ID }}
           private-key: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
+          # Only what approving and enabling auto-merge need.
+          permission-contents: write
+          permission-pull-requests: write
 
       - name: ✅ Auto-approve PR
         env:

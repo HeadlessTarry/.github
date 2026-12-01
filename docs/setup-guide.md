@@ -121,6 +121,8 @@ The `AUTO_PRS_PRIVATE_KEY` secret is not accessible to the workflow. For reusabl
 
 The GitHub App needs both `pull-requests: write` **and** `contents: write` permissions in its GitHub App settings. The `contents: write` permission is required for GitHub to consider the approval as coming from a "reviewer with write access."
 
+The reusable workflow asks for exactly these two permissions when it creates the app token (`permission-pull-requests` and `permission-contents`), so the token never carries any other permission the app is granted.
+
 After updating the app's permissions, you must re-approve the app installation on the repository for the new permissions to take effect.
 
 ### "Cannot update this protected ref"
@@ -129,7 +131,12 @@ The **Restrict updates** rule is enabled on the ruleset targeting `main`. This r
 
 ### Auto-merge workflow skipped
 
-Ensure the PR author is `dependabot[bot]`. The workflow only runs for Dependabot-authored PRs (enforced by `if: github.actor == 'dependabot[bot]'`).
+The workflow runs only when `dependabot[bot]` both opened the PR and sent the event that triggered the run (`github.event.pull_request.user.login` and `github.event.sender.login`). It skips:
+
+- PRs opened by anyone other than Dependabot
+- runs triggered by a push from anyone other than Dependabot, such as a human pushing a fix to a Dependabot PR's branch
+
+That push also dismisses the earlier approval, because the org review ruleset dismisses stale reviews. The PR then needs a human approval before it merges.
 
 ### PR not merging even with auto-merge and all checks passing
 

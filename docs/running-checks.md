@@ -24,7 +24,7 @@ Each hook's arguments, file filters and versions live in [.pre-commit-config.yam
 | `check-json` | Every JSON file parses, including the org ruleset payloads |
 | `check-markdown-links` | Relative Markdown links resolve; external URLs are skipped ([.markdown-link-check-offline.json](../.markdown-link-check-offline.json)) |
 | `shellcheck`, `shfmt` | Shell script correctness, plus `[[ ]]` and a default `case` branch; formatting, fixed in place |
-| `zizmor`, `actionlint` | Insecure patterns and validity in GitHub workflows; file-wide suppressions in [.github/zizmor.yml](../.github/zizmor.yml) |
+| `zizmor`, `actionlint` | Insecure patterns and validity in GitHub workflows |
 | `markdownlint-cli2` | Markdown structure ([.markdownlint-cli2.yaml](../.markdownlint-cli2.yaml)) |
 | `yamllint` | YAML syntax and style ([.yamllint](../.yamllint)) |
 | `auto-merge-never-runs-pr-code` | The reusable auto-merge workflow never checks out or fetches code, and never reads the pull request head |
