@@ -1,9 +1,0 @@
----
-rules:
-  github-app:
-    # Pre-existing: the reusable auto-merge workflow's app token inherits the
-    # installation's permissions. Narrowing them is out of scope for
-    # HeadlessTarry/.github#1. An inline ignore cannot share the line with the
-    # action's `# vX.Y.Z` pin comment, so it is suppressed here.
-    ignore:
-      - auto-merge.yml

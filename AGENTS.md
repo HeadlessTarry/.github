@@ -16,7 +16,6 @@ The repo follows the Baseline with no golden path (see [.golden-path.yml](.golde
 - **No coverage**: the repo holds no unit-testable code, so CI uploads no coverage report and has no coverage floor. SonarQube Cloud still scans it, because the org checks ruleset requires `SonarCloud Code Analysis`.
 - **Stand-in hooks**: `commit-msg-format` is a repo-local hook, and the Markdown link checks use `markdown-link-check` with `.markdown-link-check-offline.json` and `.markdown-link-check-online.json`. HeadlessTarry/.github#2 replaces them with the shared hooks from this repo.
 - **Caller name**: this repo's own caller is `.github/workflows/dependabot-auto-merge.yml`, because the reusable workflow already uses the Baseline's `auto-merge.yml` name.
-- **zizmor config**: `.github/zizmor.yml` suppresses the pre-existing `github-app` finding on the reusable workflow, since an inline ignore cannot share a line with the `# vX.Y.Z` pin comment.
 - **prek pin**: Dependabot does not track the prek version pinned in `setup_dev_env.sh`. Bump it by hand.
 
 ## 🚦 Gate
