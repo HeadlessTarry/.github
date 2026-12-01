@@ -1,18 +1,28 @@
 # 🔄 HeadlessTarry Organization Configuration
 
-This repository contains organization-wide GitHub Actions reusable workflows for the `HeadlessTarry` organization.
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=HeadlessTarry_.github&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=HeadlessTarry_.github)
 
-## Reusable Workflows
+## 🧭 About
 
-### Auto-Merge
+The shared GitHub configuration for the `HeadlessTarry` organization: a reusable workflow that auto-merges Dependabot PRs, the org rulesets and Actions policy, and the default community health files.
 
-`.github/workflows/auto-merge.yml` — Automatically approves and enables auto-merge for Dependabot pull requests. Consumer repos call this workflow via a per-repo stub.
+## 🗂️ Layout
 
-See [docs/setup-guide.md](docs/setup-guide.md) for instructions on adding this workflow to a new repository.
+| Path | Holds |
+| --- | --- |
+| [`.github/workflows/auto-merge.yml`](.github/workflows/auto-merge.yml) | The reusable workflow that approves and enables auto-merge for Dependabot PRs. Each org repo runs it from a caller workflow. |
+| [`org-settings/`](org-settings/) | The org rulesets, as JSON payloads |
+| [`scripts/apply-org-settings.sh`](scripts/apply-org-settings.sh) | Applies the org rulesets and the Actions SHA-pinning policy |
+| [`SECURITY.md`](SECURITY.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Default community health files |
+| [`LICENSE`](LICENSE) | This repo's MIT licence |
 
-## 🏛️ Org Rulesets and Actions Policy
+## 📚 Documentation
 
-`org-settings/` holds the org-level rulesets, and `scripts/apply-org-settings.sh` applies them along with the Actions SHA-pinning policy. See [docs/org-settings.md](docs/org-settings.md).
+- [docs/setup-guide.md](docs/setup-guide.md): add the auto-merge workflow to a repo
+- [docs/org-settings.md](docs/org-settings.md): the org rulesets and Actions policy, and how to apply them
+- [docs/development_environment.md](docs/development_environment.md): set up local development
+- [docs/running-checks.md](docs/running-checks.md): what each check validates
+- [AGENTS.md](AGENTS.md): instructions for coding agents
 
 ## 🩺 Default Community Health Files
 
@@ -23,8 +33,9 @@ GitHub serves these files to every `HeadlessTarry` repository that has no copy o
 
 A repository that needs a different policy adds its own copy, which replaces the default. [`LICENSE`](LICENSE) is not inherited: each public repository carries its own.
 
-## Security
+## 🔐 Security
 
-- Stubs reference this workflow by **full commit SHA**, not a branch name. A compromised `main` branch does not propagate to consumer repos.
-- Dependabot automatically PRs SHA bumps when the workflow is updated, and those PRs flow through the auto-merge system itself (using the old pinned version).
-- The roster repo has strict branch protection (required reviews + CI on `main`).
+- Callers reference the reusable workflow by **full commit SHA**, not a branch name, so a compromised `main` branch does not reach other repos.
+- Dependabot raises PRs to bump that SHA when the workflow changes, and those PRs go through the auto-merge workflow at the old pinned version.
+- Every caller runs it from `pull_request_target`, so the workflow must never check out or run pull request code. The `auto-merge-never-runs-pr-code` hook enforces this.
+- The org rulesets require a reviewed pull request and passing checks for every change to `main` (see [docs/org-settings.md](docs/org-settings.md)).

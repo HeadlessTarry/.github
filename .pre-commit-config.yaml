@@ -1,0 +1,90 @@
+---
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  # Git and file hygiene
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: no-commit-to-branch
+        args: [--branch, main]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-json
+
+  # Commit message format: local stand-in for the shared hook until #2 publishes it.
+  - repo: local
+    hooks:
+      - id: commit-msg-format
+        name: Check commit message format
+        entry: '\A(feat|fix|docs|chore): \S'
+        language: pygrep
+        args: [--multiline, --negate]
+        stages: [commit-msg]
+
+  # Markdown links: stand-ins for the shared check-markdown-links hooks until #2
+  # publishes them. The commit-time twin checks relative links only; the
+  # manual-stage twin, run by run_checks.sh, also fetches external URLs.
+  - repo: https://github.com/tcort/markdown-link-check
+    rev: v3.15.0
+    hooks:
+      - id: markdown-link-check
+        alias: check-markdown-links
+        args: [--quiet, --config, .markdown-link-check-offline.json]
+        stages: [pre-commit]
+      - id: markdown-link-check
+        alias: check-markdown-links-online
+        args: [--quiet, --config, .markdown-link-check-online.json]
+        stages: [manual]
+
+  # Shell
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: [--enable=require-double-brackets, --enable=add-default-case]
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.14.1-1
+    hooks:
+      - id: shfmt
+        args: [--write]
+
+  # GitHub workflows
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.32.0
+    hooks:
+      - id: zizmor
+        args: [--offline]
+  - repo: https://github.com/Mateusz-Grzelinski/actionlint-py
+    rev: v1.7.12.25
+    hooks:
+      - id: actionlint
+
+  # Markdown and YAML
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.24.2
+    hooks:
+      - id: markdownlint-cli2
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict]
+
+  # Repo-specific
+  - repo: local
+    hooks:
+      - id: auto-merge-never-runs-pr-code
+        name: Check the reusable auto-merge workflow never checks out or runs PR code
+        # Every caller suppresses zizmor's dangerous-triggers finding on
+        # pull_request_target because this workflow never touches PR code.
+        entry: 'actions/checkout|\bgit\s+(clone|fetch|checkout|switch|pull)\b|\bgh\s+pr\s+(checkout|diff)\b|refs/pull/|head_ref|pull_request\.head|\.head\.(sha|ref)|uses:\s*\./'
+        language: pygrep
+        files: ^\.github/workflows/auto-merge\.yml$

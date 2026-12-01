@@ -5,7 +5,7 @@ The `HeadlessTarry` org enforces branch rules and the Actions SHA-pinning policy
 ## 📋 What is configured
 
 | Setting | Scope | Rules | Bypass |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Pull Requests are Mandatory** ruleset | Default branch of every repo | Pull request required: 1 approval, squash merge only, stale reviews dismissed, threads resolved | `OrganizationAdmin` (always), `headlesstarry-release-manager` (exempt) |
 | **Required Checks** ruleset | Default branch of every repo | `🚦 Required Checks` (from GitHub Actions) and `SonarCloud Code Analysis` (from SonarQube Cloud) must pass, on a branch that is up to date | `headlesstarry-release-manager` (always) only |
 | Actions permissions | Every repo | `sha_pinning_required: true`: actions and reusable workflows must be referenced by full commit SHA | None |
@@ -17,7 +17,7 @@ There is no merge queue rule. The Team plan offers no merge queue for private re
 The IDs in the payloads:
 
 | ID | Actor |
-|---|---|
+| --- | --- |
 | `3282290` | `headlesstarry-release-manager` GitHub App |
 | `15368` | GitHub Actions app, the source of `🚦 Required Checks` |
 | `12526` | `sonarqubecloud` app, the source of `SonarCloud Code Analysis` |

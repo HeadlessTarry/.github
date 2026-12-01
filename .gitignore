@@ -1,0 +1,4 @@
+.worktrees/
+.claude/worktrees/
+docs/research/
+.claude/settings.local.json

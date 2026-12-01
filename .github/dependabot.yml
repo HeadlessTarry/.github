@@ -5,3 +5,17 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    labels:
+      - "dependabot:dependencies"
+      - "dependabot:github-actions"
+    cooldown:
+      default-days: 20
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - "dependabot:dependencies"
+      - "dependabot:pre-commit"
+    cooldown:
+      default-days: 20
