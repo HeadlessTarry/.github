@@ -5,7 +5,7 @@ option="${1:-}"
 prek_version="0.6.0"
 
 echo "🛠️ Installing prek ${prek_version}..."
-uv tool install --quiet "prek==${prek_version}"
+uv tool install --quiet --no-build "prek==${prek_version}"
 
 echo ""
 echo "🪝 Setting up git hooks..."
