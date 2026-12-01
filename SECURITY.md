@@ -29,10 +29,6 @@ Report them privately through GitHub's private vulnerability reporting:
 4. **Resolution**: once a fix is available, we publish a security advisory and coordinate disclosure with you.
 5. **Credit**: with your permission, we credit you in the advisory.
 
-## 🛡️ Supported Versions
-
-Only the latest version on the default branch, or the latest release for repositories that publish releases, receives security fixes.
-
 ## 🙏 Thank You
 
 Thank you for helping keep `HeadlessTarry` projects and their users safe.
