@@ -4,13 +4,14 @@
 
 ## 🧭 About
 
-The shared GitHub configuration for the `HeadlessTarry` organization: a reusable workflow that auto-merges Dependabot PRs, the org rulesets and Actions policy, and the default community health files.
+The shared GitHub configuration for the `HeadlessTarry` organization: a reusable workflow that auto-merges Dependabot PRs, the shared pre-commit hooks, the org rulesets and Actions policy, and the default community health files.
 
 ## 🗂️ Layout
 
 | Path | Holds |
 | --- | --- |
 | [`.github/workflows/auto-merge.yml`](.github/workflows/auto-merge.yml) | The reusable workflow that approves and enables auto-merge for Dependabot PRs. Each org repo runs it from a caller workflow. |
+| [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml), [`src/headlesstarry_hooks/`](src/headlesstarry_hooks/) | The shared pre-commit hooks every org repo pins, and the Markdown link checker behind them |
 | [`org-settings/`](org-settings/) | The org rulesets, as JSON payloads |
 | [`scripts/apply-org-settings.sh`](scripts/apply-org-settings.sh) | Applies the org rulesets and the Actions SHA-pinning policy |
 | [`SECURITY.md`](SECURITY.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Default community health files |
@@ -19,6 +20,7 @@ The shared GitHub configuration for the `HeadlessTarry` organization: a reusable
 ## 📚 Documentation
 
 - [docs/setup-guide.md](docs/setup-guide.md): add the auto-merge workflow to a repo
+- [docs/shared-hooks.md](docs/shared-hooks.md): pin the shared pre-commit hooks in a repo
 - [docs/org-settings.md](docs/org-settings.md): the org rulesets and Actions policy, and how to apply them
 - [docs/development_environment.md](docs/development_environment.md): set up local development
 - [docs/running-checks.md](docs/running-checks.md): what each check validates

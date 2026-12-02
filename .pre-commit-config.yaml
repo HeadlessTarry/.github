@@ -19,7 +19,9 @@ repos:
       - id: check-case-conflict
       - id: check-json
 
-  # Commit message format: local stand-in for the shared hook until #2 publishes it.
+  # Shared HeadlessTarry hooks: this repo publishes them (.pre-commit-hooks.yaml) and
+  # runs them from its own code. Keep the IDs, stages and filters in step with
+  # .pre-commit-hooks.yaml.
   - repo: local
     hooks:
       - id: commit-msg-format
@@ -28,21 +30,33 @@ repos:
         language: pygrep
         args: [--multiline, --negate]
         stages: [commit-msg]
-
-  # Markdown links: stand-ins for the shared check-markdown-links hooks until #2
-  # publishes them. The commit-time twin checks relative links only; the
-  # manual-stage twin, run by run_checks.sh, also fetches external URLs.
-  - repo: https://github.com/tcort/markdown-link-check
-    rev: v3.15.0
-    hooks:
-      - id: markdown-link-check
-        alias: check-markdown-links
-        args: [--quiet, --config, .markdown-link-check-offline.json]
-        stages: [pre-commit]
-      - id: markdown-link-check
-        alias: check-markdown-links-online
-        args: [--quiet, --config, .markdown-link-check-online.json]
+      - id: check-markdown-links
+        name: Check Markdown links
+        entry: uv run --locked --no-build check-markdown-links
+        language: system
+        types: [markdown]
+      - id: check-markdown-links-online
+        name: Check Markdown links, external URLs included
+        entry: uv run --locked --no-build check-markdown-links --online
+        language: system
+        types: [markdown]
         stages: [manual]
+
+  # Python
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: Type-check Python (mypy)
+        entry: uv run --locked --no-build mypy
+        language: system
+        types: [python]
+        require_serial: true
 
   # Shell
   - repo: https://github.com/shellcheck-py/shellcheck-py
