@@ -2,7 +2,6 @@
 
 import argparse
 import re
-import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -50,12 +49,14 @@ def broken_links(path: Path) -> list[Link]:
 
 def reachable(url: str, timeout: float) -> bool:
     """Fetch the URL with the standard library; one retry after a failure."""
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310 - http(s) only, see WEB
+    # S310 (URL scheme audit) is suppressed below: main() fetches only http(s) URLs, see WEB.
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
     for _attempt in range(2):
         try:
             with urllib.request.urlopen(request, timeout=timeout):  # noqa: S310
                 return True
-        except urllib.error.URLError, TimeoutError, OSError, ValueError:
+        # OSError also covers urllib.error.URLError and TimeoutError.
+        except OSError, ValueError:
             continue
     return False
 
