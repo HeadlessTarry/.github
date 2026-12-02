@@ -14,7 +14,7 @@ The cross-repo conventions (issues, labels, commits, worktrees, pull requests) a
 The repo follows the Baseline and the Python golden path (see [.golden-path.yml](.golden-path.yml)). It differs from them in these ways:
 
 - **Caller name**: this repo's own caller is `.github/workflows/dependabot-auto-merge.yml`, because the reusable workflow already uses the Baseline's `auto-merge.yml` name.
-- **Lockfile updates** (temporary): scope is limited to Dependabot's `uv` entry, which keeps `uv.lock` current; the Python golden path's `update-deps.yml` caller and the shared lockfile-refresh workflow it runs may follow (HeadlessTarry/.github#3).
+- **No `update-deps.yml` caller** (temporary): the Python golden path's `update-deps.yml` caller is missing until HeadlessTarry/.github#3 adds the shared lockfile-refresh workflow it runs. Dependabot's `uv` entry alone keeps `uv.lock` current.
 
 ## 🚦 Gate
 
