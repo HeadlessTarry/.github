@@ -22,7 +22,7 @@ Each hook's arguments, file filters and versions live in [.pre-commit-config.yam
 | `end-of-file-fixer`, `trailing-whitespace`, `mixed-line-ending` | File hygiene; these fix files in place |
 | `check-merge-conflict`, `check-added-large-files`, `check-case-conflict` | Merge-conflict markers, large files, and names that collide on case-insensitive file systems |
 | `check-json` | Every JSON file parses, including the org ruleset payloads |
-| `check-markdown-links` | Relative Markdown links resolve; external URLs are not fetched. A shared hook, run here from this repo's own code |
+| `check-markdown-links` | Relative Markdown links. A [shared hook](shared-hooks.md), run here from this repo's own code |
 | `ruff-check`, `ruff-format` | Python lint, fixed where safe; formatting, fixed in place |
 | `mypy` | Python types, in strict mode |
 | `shellcheck`, `shfmt` | Shell script correctness, plus `[[ ]]` and a default `case` branch; formatting, fixed in place |
@@ -36,8 +36,8 @@ These hooks run at other stages:
 | Hook | Stage | Guards |
 | --- | --- | --- |
 | `no-commit-to-branch` | commit | No commits directly to `main` (skipped by `run_checks.sh`) |
-| `commit-msg-format` | commit message | The summary line is `type: Summary`, with `type` one of `feat`, `fix`, `docs` or `chore`. A shared hook |
-| `check-markdown-links-online` | manual, run by `run_checks.sh` | External `http(s)` URLs in Markdown also respond. A shared hook. A link into a private repo returns 404 to it, so name private repo files as plain text instead of linking them |
+| `commit-msg-format` | commit message | The commit summary line's format. A [shared hook](shared-hooks.md) |
+| `check-markdown-links-online` | manual, run by `run_checks.sh` | Relative Markdown links and external URLs. A [shared hook](shared-hooks.md). A link into a private repo returns 404 to it, so name private repo files as plain text instead of linking them |
 
 ## 🧪 Tests
 

@@ -4,13 +4,11 @@ import os
 import shutil
 import subprocess
 import sys
-import threading
-from collections.abc import Iterator
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, ClassVar
 
 import pytest
+
+from tests.conftest import Stub
 
 CHECKOUT = Path(__file__).resolve().parents[1]
 # What pre-commit needs to install and run the hooks.
@@ -67,29 +65,6 @@ def try_repo(hooks_repo: Path, consumer: Path, pre_commit_home: Path, *args: str
     )
 
 
-class Handler(BaseHTTPRequestHandler):
-    hits: ClassVar[dict[str, int]] = {}
-
-    def do_GET(self) -> None:
-        Handler.hits[self.path] = Handler.hits.get(self.path, 0) + 1
-        self.send_error(404)
-
-    def log_message(self, format: str, *args: Any) -> None:
-        pass
-
-
-@pytest.fixture
-def dead_url() -> Iterator[str]:
-    Handler.hits = {}
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    server.daemon_threads = True
-    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{server.server_address[1]}/dead"
-    server.shutdown()
-    server.server_close()
-
-
 @pytest.mark.parametrize(
     ("message", "passes"),
     [
@@ -105,23 +80,23 @@ def test_commit_msg_format(hooks_repo: Path, consumer: Path, pre_commit_home: Pa
     assert (result.returncode == 0) is passes, result.stdout
 
 
-def test_check_markdown_links_reports_broken_relative_links_and_never_fetches(hooks_repo: Path, consumer: Path, pre_commit_home: Path, dead_url: str) -> None:
-    (consumer / "README.md").write_text(f"[gone](missing.md)\n[dead]({dead_url})\n", encoding="utf-8", newline="\n")
+def test_check_markdown_links_reports_broken_relative_links_and_never_fetches(hooks_repo: Path, consumer: Path, pre_commit_home: Path, stub: Stub) -> None:
+    (consumer / "README.md").write_text(f"[gone](missing.md)\n[dead]({stub.url}/dead)\n", encoding="utf-8", newline="\n")
     result = try_repo(hooks_repo, consumer, pre_commit_home, "check-markdown-links", "--all-files")
     assert result.returncode == 1, result.stdout
     assert "README.md:1: broken link missing.md" in result.stdout
     assert "dead link" not in result.stdout
-    assert Handler.hits == {}
+    assert stub.hits == {}
 
 
-def test_check_markdown_links_online_runs_only_at_the_manual_stage_and_reports_dead_urls(hooks_repo: Path, consumer: Path, pre_commit_home: Path, dead_url: str) -> None:
-    (consumer / "README.md").write_text(f"[dead]({dead_url})\n", encoding="utf-8", newline="\n")
+def test_check_markdown_links_online_runs_only_at_the_manual_stage_and_reports_dead_urls(hooks_repo: Path, consumer: Path, pre_commit_home: Path, stub: Stub) -> None:
+    (consumer / "README.md").write_text(f"[dead]({stub.url}/dead)\n", encoding="utf-8", newline="\n")
     every_commit_time_hook = try_repo(hooks_repo, consumer, pre_commit_home, "--all-files")
     assert every_commit_time_hook.returncode == 0, every_commit_time_hook.stdout
     assert "external URLs included" not in every_commit_time_hook.stdout
-    assert Handler.hits == {}
+    assert stub.hits == {}
 
     manual = try_repo(hooks_repo, consumer, pre_commit_home, "check-markdown-links-online", "--all-files", "--hook-stage", "manual")
     assert manual.returncode == 1, manual.stdout
-    assert f"README.md:1: dead link {dead_url}" in manual.stdout
-    assert Handler.hits == {"/dead": 2}  # one fetch and one retry
+    assert f"README.md:1: dead link {stub.url}/dead" in manual.stdout
+    assert stub.hits == {"/dead": 2}  # one fetch and one retry
