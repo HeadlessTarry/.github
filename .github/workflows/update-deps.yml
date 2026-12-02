@@ -1,7 +1,7 @@
 ---
 name: Update Dependencies
 
-# Refreshes uv.lock behind the same 20-day cooldown as Dependabot, and opens or
+# Refreshes uv.lock behind the same cooldown as Dependabot, and opens or
 # updates one pull request for manual review.
 #
 # Dependabot's uv support leaves transitive dependencies alone, so this runs
@@ -31,9 +31,9 @@ jobs:
       cancel-in-progress: false
     env:
       BRANCH: deps/lockfile-refresh
-      # Matches the Dependabot cooldown in the Python golden path.
-      COOLDOWN: 20 days
-      TITLE: "chore: Refresh uv.lock within the 20-day cooldown"
+      # Matches the Dependabot cooldown in the Python golden path. The only
+      # place the cooldown is set: the lock, commit and PR all read it.
+      COOLDOWN_DAYS: "20"
     steps:
       - name: 🔑 Generate GitHub App token
         id: app-token
@@ -76,71 +76,74 @@ jobs:
           before="$RUNNER_TEMP/uv.lock.before"
           cp uv.lock "$before"
 
-          # Prints the names whose highest locked version is lower in $2 than in $1.
-          downgrades() {
+          # Prints the packages that $2 moves down from $1. A lockfile can hold
+          # several versions of one package (split by markers), so each side's
+          # versions are compared highest first, position by position.
+          print_moved_down() {
             uv run --no-project --with "packaging==26.3" python - "$1" "$2" << 'EOF'
           import sys
           import tomllib
+          from collections import defaultdict
 
           from packaging.version import Version
 
 
-          def highest(path):
+          def locked_versions(path):
               with open(path, "rb") as lockfile:
                   packages = tomllib.load(lockfile).get("package", [])
-              versions = {}
+              versions = defaultdict(list)
               for package in packages:
                   if "version" in package:
-                      version = Version(package["version"])
-                      versions[package["name"]] = max(version, versions.get(package["name"], version))
-              return versions
+                      versions[package["name"]].append(Version(package["version"]))
+              return {name: sorted(found, reverse=True) for name, found in versions.items()}
 
 
-          old, new = highest(sys.argv[1]), highest(sys.argv[2])
-          for name in sorted(old):
-              if name in new and new[name] < old[name]:
+          old, new = locked_versions(sys.argv[1]), locked_versions(sys.argv[2])
+          for name in sorted(old.keys() & new.keys()):
+              if any(after < before for before, after in zip(old[name], new[name])):
                   print(name)
           EOF
           }
 
-          # Sets `down` to the packages uv.lock moved down. The helper's output
-          # is captured first so that its failure stops the step.
-          find_downgrades() {
+          # Sets the `moved_down` array. The output is captured first so that a
+          # failing check stops the step.
+          detect_moved_down() {
             local found
-            found="$(downgrades "$before" uv.lock)"
-            mapfile -t down < <(printf '%s' "$found")
+            found="$(print_moved_down "$before" uv.lock)"
+            mapfile -t moved_down < <(printf '%s' "$found")
           }
 
-          uv lock --upgrade --exclude-newer "$COOLDOWN"
+          cooldown="$COOLDOWN_DAYS days"
+          uv lock --upgrade --exclude-newer "$cooldown"
 
           # Lock again from the old lockfile, with the cutoff off for each
           # package that moved down, so it keeps its locked version, and every
           # other package free to upgrade. A second pass covers a package that
           # the first one moves down; the third is a margin before failing.
-          keep=()
+          held_packages=()
           for _ in 1 2 3; do
-            find_downgrades
-            if [[ ${#down[@]} -eq 0 ]]; then
+            detect_moved_down
+            if [[ ${#moved_down[@]} -eq 0 ]]; then
               break
             fi
-            echo "Keeping the locked version of: ${down[*]}"
-            keep+=("${down[@]}")
+            echo "Keeping the locked version of: ${moved_down[*]}"
+            held_packages+=("${moved_down[@]}")
             mapfile -t names < <(sed -n 's/^name = "\(.*\)"$/\1/p' uv.lock | sort -u)
             args=()
             for name in "${names[@]}"; do
-              if [[ " ${keep[*]} " != *" $name "* ]]; then
+              if [[ " ${held_packages[*]} " != *" $name "* ]]; then
                 args+=(--upgrade-package "$name")
               fi
             done
-            for name in "${keep[@]}"; do
+            for name in "${held_packages[@]}"; do
               args+=(--exclude-newer-package "$name=false")
             done
             cp "$before" uv.lock
-            uv lock --exclude-newer "$COOLDOWN" "${args[@]}"
+            uv lock --exclude-newer "$cooldown" "${args[@]}"
           done
-          find_downgrades
-          if [[ ${#down[@]} -ne 0 ]]; then
-            echo "::error::The refresh still moves these down: ${down[*]}"
+          detect_moved_down
+          if [[ ${#moved_down[@]} -ne 0 ]]; then
+            echo "::error::The refresh still moves these down: ${moved_down[*]}"
             exit 1
           fi
 
@@ -175,7 +178,7 @@ jobs:
           git config user.email "${bot_id}+${bot_login}@users.noreply.github.com"
           git switch --create "$BRANCH"
           git add uv.lock
-          git commit --message "$TITLE"
+          git commit --message "chore: Refresh uv.lock within the ${COOLDOWN_DAYS}-day cooldown"
           git push --force origin "HEAD:refs/heads/$BRANCH"
 
       - name: 📬 Open or update the pull request
@@ -192,17 +195,20 @@ jobs:
             echo "Updated open PR #$pr_number with the force-pushed branch."
             exit 0
           fi
-          cat > "$RUNNER_TEMP/pr-body.md" << 'EOF'
-          Refreshes `uv.lock` with `uv lock --upgrade --exclude-newer "20 days"`, the same 20-day cooldown Dependabot uses.
+          body="$(
+            cat << 'EOF'
+          Refreshes `uv.lock` with `uv lock --upgrade --exclude-newer "@DAYS@ days"`, the same @DAYS@-day cooldown Dependabot uses.
 
-          - Moves transitive dependencies, and direct ones Dependabot has not raised, to their newest versions within the existing constraints in `pyproject.toml`.
-          - Skips any version published in the last 20 days, and never moves a version down: one already locked that is newer than that keeps its locked version.
+          - Refreshes transitive and housekeeping versions (direct dependencies Dependabot has not raised) to their newest within the existing constraints in `pyproject.toml`.
+          - Skips any version published in the last @DAYS@ days, and never moves a version down: one already locked that is newer than that keeps its locked version.
           - A transitive dependency pinned below a parent's upper bound stays there: moving it needs the parent upgraded.
 
           The workflow checked that the new lockfile installs (`uv sync --locked --all-extras --all-groups`). Review and merge it by hand: it is never auto-approved or auto-merged.
           EOF
+          )"
+          # The title is the refresh commit's summary line.
           gh pr create --repo "$GITHUB_REPOSITORY" \
             --base "$DEFAULT_BRANCH" \
             --head "$BRANCH" \
-            --title "$TITLE" \
-            --body-file "$RUNNER_TEMP/pr-body.md"
+            --title "$(git log -1 --format=%s)" \
+            --body "${body//@DAYS@/$COOLDOWN_DAYS}"

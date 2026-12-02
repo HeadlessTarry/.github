@@ -1,6 +1,6 @@
 # 📖 Setup Guide: Adding Auto-Merge to a Repository
 
-This guide walks through adding Dependabot auto-merge to a repository in the `HeadlessTarry` organization. To pin the shared pre-commit hooks instead, see [shared-hooks.md](shared-hooks.md).
+This guide walks through adding Dependabot auto-merge to a repository in the `HeadlessTarry` organization. To pin the shared pre-commit hooks instead, see [shared-hooks.md](shared-hooks.md). To add the weekly lockfile refresh to a Python repository, see [Adding the lockfile refresh](#-adding-the-lockfile-refresh).
 
 ## 📋 Prerequisites
 
@@ -152,3 +152,11 @@ Verify that:
 Dependabot will automatically create a PR to bump the SHA in your caller workflow. That PR will go through the auto-merge system itself, using the old pinned version. Once merged, future PRs will use the new version.
 
 Because Dependabot PRs come from a fork, the workflow uses `pull_request_target` (not `pull_request`) so it runs in the context of the base repository and has access to secrets.
+
+## 🔒 Adding the lockfile refresh
+
+A Python golden-path repository also calls the reusable `update-deps.yml` workflow. Every Monday it refreshes `uv.lock` behind the 20-day cooldown and opens or updates one pull request from `headlesstarry-auto-prs` for manual review. That pull request is never auto-approved or auto-merged.
+
+1. Complete [Step 2](#-step-2-install-the-github-app) and [Step 3](#-step-3-add-repository-secrets). The refresh uses the same GitHub App, secret and variable as auto-merge.
+2. Add the caller, `.github/workflows/update-deps.yml`. Copy it from the `update-deps.yml` block in the Python golden path (`docs/golden-path/python.md` in `HeadlessTarry/Token-Effort`), replacing `<sha>` with the latest commit SHA from this repo, as in [Step 1](#-step-1-add-the-caller-workflow).
+3. Run the **Update Dependencies** workflow once by hand (**Actions** → **Update Dependencies** → **Run workflow**). It succeeds with no pull request when `uv.lock` is already fresh.
