@@ -8,6 +8,7 @@ name: Update Dependencies
 # `uv lock --upgrade` to move every dependency, direct and transitive, to its
 # newest version within the existing constraints. Neither can push a transitive
 # dependency past its parent's upper bound: that needs the parent upgraded.
+# The refresh never moves a version down.
 #
 # Callers grant `permissions: {}`, so every git and gh call uses the
 # headlesstarry-auto-prs App token, never GITHUB_TOKEN.
@@ -64,12 +65,76 @@ jobs:
           # A relative --exclude-newer needs 0.9.17+; 0.11.8+ keeps lockfiles stable.
           version: "0.13.10"
 
-      # The cooldown lock records its cutoff in uv.lock, and every later
-      # --locked command run without the same flag then fails. The plain
-      # `uv lock` keeps the cooled versions and drops that record.
+      # Never moves a version down. A version already locked that is newer
+      # than the cutoff (a Dependabot patch bump after its 10-day cooldown, say)
+      # keeps its locked version; every other package upgrades behind the cutoff.
       - name: 🔒 Upgrade dependencies behind the cooldown
         run: |
+          before="$RUNNER_TEMP/uv.lock.before"
+          cp uv.lock "$before"
+
+          # Prints the names whose highest locked version is lower in $2 than in $1.
+          downgrades() {
+            uv run --no-project --with "packaging==26.3" python - "$1" "$2" << 'EOF'
+          import sys
+          import tomllib
+
+          from packaging.version import Version
+
+
+          def highest(path):
+              with open(path, "rb") as lockfile:
+                  packages = tomllib.load(lockfile).get("package", [])
+              versions = {}
+              for package in packages:
+                  if "version" in package:
+                      version = Version(package["version"])
+                      versions[package["name"]] = max(version, versions.get(package["name"], version))
+              return versions
+
+
+          old, new = highest(sys.argv[1]), highest(sys.argv[2])
+          for name in sorted(old):
+              if name in new and new[name] < old[name]:
+                  print(name)
+          EOF
+          }
+
           uv lock --upgrade --exclude-newer "20 days"
+
+          # Lock again from the old lockfile, with the cutoff off for each
+          # package that moved down, so it keeps its locked version, and every
+          # other package free to upgrade. Repeat in case that moves another down.
+          keep=()
+          for _ in 1 2 3; do
+            mapfile -t down < <(downgrades "$before" uv.lock)
+            if [[ ${#down[@]} -eq 0 ]]; then
+              break
+            fi
+            echo "Keeping the locked version of: ${down[*]}"
+            keep+=("${down[@]}")
+            mapfile -t names < <(sed -n 's/^name = "\(.*\)"$/\1/p' uv.lock | sort -u)
+            args=()
+            for name in "${names[@]}"; do
+              if [[ " ${keep[*]} " != *" $name "* ]]; then
+                args+=(--upgrade-package "$name")
+              fi
+            done
+            for name in "${keep[@]}"; do
+              args+=(--exclude-newer-package "$name=false")
+            done
+            cp "$before" uv.lock
+            uv lock --exclude-newer "20 days" "${args[@]}"
+          done
+          mapfile -t down < <(downgrades "$before" uv.lock)
+          if [[ ${#down[@]} -ne 0 ]]; then
+            echo "::error::The refresh still moves these down: ${down[*]}"
+            exit 1
+          fi
+
+          # The cooldown lock records its cutoff in uv.lock, and every later
+          # --locked command run without the same flag then fails. The plain
+          # `uv lock` keeps the locked versions and drops that record.
           uv lock
 
       - name: 📝 Detect changes
@@ -116,7 +181,7 @@ jobs:
           Refreshes `uv.lock` with `uv lock --upgrade --exclude-newer "20 days"`, the same 20-day cooldown Dependabot uses.
 
           - Moves transitive dependencies, and direct ones Dependabot has not raised, to their newest versions within the existing constraints in `pyproject.toml`.
-          - Skips any version published in the last 20 days.
+          - Skips any version published in the last 20 days, and never moves a version down: one already locked that is newer than that keeps its locked version.
           - A transitive dependency pinned below a parent's upper bound stays there: moving it needs the parent upgraded.
 
           The workflow checked that the new lockfile installs (`uv sync --locked --all-extras --all-groups`). Review and merge it by hand: it is never auto-approved or auto-merged.
