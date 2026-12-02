@@ -1,6 +1,6 @@
 # 📖 Setup Guide: Adding Auto-Merge to a Repository
 
-This guide walks through adding Dependabot auto-merge to a repository in the `HeadlessTarry` organization.
+This guide walks through adding Dependabot auto-merge to a repository in the `HeadlessTarry` organization. To pin the shared pre-commit hooks instead, see [shared-hooks.md](shared-hooks.md).
 
 ## 📋 Prerequisites
 
@@ -32,7 +32,7 @@ jobs:
       AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
 ```
 
-This matches the caller in the Token-Effort [Baseline](https://github.com/HeadlessTarry/Token-Effort/blob/main/docs/golden-path/baseline.md#-ci). This repo's `auto-merge-never-runs-pr-code` hook keeps the `dangerous-triggers` suppression true.
+This matches the caller in the "CI" section of the Baseline (`docs/golden-path/baseline.md` in `HeadlessTarry/Token-Effort`). This repo's `auto-merge-never-runs-pr-code` hook keeps the `dangerous-triggers` suppression true.
 
 To find the latest commit SHA, visit [HeadlessTarry/.github](https://github.com/HeadlessTarry/.github) and copy the full commit hash from the latest commit on the `main` branch.
 

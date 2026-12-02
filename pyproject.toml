@@ -1,0 +1,52 @@
+[project]
+name = "headlesstarry-hooks"
+version = "0.0.0"
+description = "The shared pre-commit hooks every HeadlessTarry repo pins from HeadlessTarry/.github."
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+check-markdown-links = "headlesstarry_hooks.check_markdown_links:main"
+
+[build-system]
+requires = ["uv_build>=0.11.8,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.uv]
+required-version = ">=0.11.8"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
+
+[tool.coverage.run]
+# Measure the package, not the tests. Paths stay relative to the repo root so SonarQube can match them.
+source = ["headlesstarry_hooks"]
+relative_files = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+
+[tool.ruff]
+line-length = 200
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PTH", "RUF", "PLW", "RET", "C4", "S", "PT"]
+# S603/S607: the tests call git and pre-commit on PATH; those calls are intended.
+ignore = ["S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest tests are plain assert statements.
+"**/tests/*" = ["S101"]
+
+[tool.mypy]
+strict = true

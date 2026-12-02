@@ -2,14 +2,13 @@
 set -euo pipefail
 
 option="${1:-}"
-prek_version="0.6.0"
 
-echo "🛠️ Installing prek ${prek_version}..."
-uv tool install --quiet --no-build "prek==${prek_version}"
+echo "🐍 Installing locked Python dependencies..."
+uv sync --locked --no-build
 
 echo ""
 echo "🪝 Setting up git hooks..."
-prek install
+uv run --locked --no-build pre-commit install
 
 echo ""
 echo "🔍 Let's just check everything is working..."

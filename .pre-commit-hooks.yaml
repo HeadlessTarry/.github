@@ -1,0 +1,25 @@
+---
+# The shared hooks: every HeadlessTarry repo pins this repo by commit SHA and lists these IDs with no extra args.
+- id: commit-msg-format
+  name: Check commit message format
+  description: "The summary line is `type: Summary`, with `type` one of feat, fix, docs or chore."
+  entry: '\A(feat|fix|docs|chore): \S'
+  language: pygrep
+  args: [--multiline, --negate]
+  stages: [commit-msg]
+
+- id: check-markdown-links
+  name: Check Markdown links
+  description: Relative Markdown links resolve on disk. External URLs are not fetched.
+  entry: check-markdown-links
+  language: python
+  types: [markdown]
+  stages: [pre-commit]
+
+- id: check-markdown-links-online
+  name: Check Markdown links, external URLs included
+  description: Relative Markdown links resolve, and external http(s) URLs respond. Runs at the manual stage only.
+  entry: check-markdown-links --online
+  language: python
+  types: [markdown]
+  stages: [manual]

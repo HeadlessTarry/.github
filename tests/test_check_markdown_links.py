@@ -1,0 +1,104 @@
+import shutil
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import NamedTuple
+
+import pytest
+
+from headlesstarry_hooks import check_markdown_links
+from tests.conftest import Stub
+
+
+class Result(NamedTuple):
+    returncode: int
+    stdout: str
+
+
+Run = Callable[..., Result]
+
+
+@pytest.fixture
+def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Run:
+    """Call main(argv) in-process from a working directory, as pre-commit runs it from the repo root."""
+
+    def call(cwd: Path, *args: str) -> Result:
+        monkeypatch.chdir(cwd)
+        capsys.readouterr()
+        code = check_markdown_links.main(list(args))
+        return Result(code, capsys.readouterr().out)
+
+    return call
+
+
+def write(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
+def test_valid_relative_links_pass_and_code_fences_are_ignored(tmp_path: Path, run: Run) -> None:
+    write(tmp_path / "docs" / "other.md", "# Other\n")
+    write(tmp_path / "README.md", "[a](docs/other.md) [b](docs/other.md#top) [c](#here) [d](mailto:x@example.com)\n```\n[gone](missing.md)\n```\n")
+    result = run(tmp_path, "README.md")
+    assert result.returncode == 0
+    assert result.stdout == ""
+
+
+def test_broken_relative_link_fails_with_location(tmp_path: Path, run: Run) -> None:
+    write(tmp_path / "README.md", "ok\n[gone](missing.md)\n")
+    result = run(tmp_path, "README.md")
+    assert result.returncode == 1
+    assert "README.md:2: broken link missing.md" in result.stdout
+
+
+def test_path_outside_repository_is_skipped(tmp_path: Path, run: Run) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    write(tmp_path / "outside.md", "[gone](missing.md)\n")
+    result = run(repo, "../outside.md")
+    assert result.returncode == 0
+    assert "outside the repository, skipped" in result.stdout
+
+
+def test_external_links_are_not_fetched_offline(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[dead]({stub.url}/dead)\n")
+    result = run(tmp_path, "README.md")
+    assert result.returncode == 0
+    assert stub.hits == {}
+
+
+def test_online_reports_dead_urls_after_one_retry_and_keeps_good_ones(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[ok]({stub.url}/ok)\n[dead]({stub.url}/dead)\n[flaky]({stub.url}/flaky)\n[gone](missing.md)\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 1
+    assert f"README.md:2: dead link {stub.url}/dead" in result.stdout
+    assert "README.md:4: broken link missing.md" in result.stdout
+    assert len(result.stdout.splitlines()) == 2  # the reachable and the flaky URL pass
+    assert stub.hits["/dead"] == 2
+    assert stub.hits["/flaky"] == 2
+    assert stub.user_agents == {"Mozilla/5.0 (compatible; headlesstarry-link-check)"}
+
+
+def test_online_fetches_each_url_once(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[a]({stub.url}/ok)\n")
+    write(tmp_path / "OTHER.md", f"[b]({stub.url}/ok) [c]({stub.url}/ok)\n")
+    result = run(tmp_path, "--online", "README.md", "OTHER.md")
+    assert result.returncode == 0
+    assert stub.hits == {"/ok": 1}
+
+
+def test_online_timing_out_url_fails(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[slow]({stub.url}/slow)\n")
+    result = run(tmp_path, "--online", "--timeout", "0.08", "README.md")
+    assert result.returncode == 1
+    assert f"dead link {stub.url}/slow" in result.stdout
+
+
+def test_console_script_reports_a_broken_link(tmp_path: Path) -> None:
+    script = shutil.which("check-markdown-links")
+    assert script is not None, "the check-markdown-links console script is not installed"
+    write(tmp_path / "README.md", "[gone](missing.md)\n")
+    result = subprocess.run([script, "README.md"], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 1
+    assert "README.md:1: broken link missing.md" in result.stdout

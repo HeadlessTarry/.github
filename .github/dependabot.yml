@@ -19,3 +19,15 @@ updates:
       - "dependabot:pre-commit"
     cooldown:
       default-days: 20
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - "dependabot:dependencies"
+      - "dependabot:uv"
+    cooldown:
+      default-days: 20
+      semver-patch-days: 10
+      semver-minor-days: 20
+      semver-major-days: 30
