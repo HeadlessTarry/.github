@@ -31,6 +31,9 @@ jobs:
       cancel-in-progress: false
     env:
       BRANCH: deps/lockfile-refresh
+      # Matches the Dependabot cooldown in the Python golden path.
+      COOLDOWN: 20 days
+      TITLE: "chore: Refresh uv.lock within the 20-day cooldown"
     steps:
       - name: 🔑 Generate GitHub App token
         id: app-token
@@ -100,14 +103,23 @@ jobs:
           EOF
           }
 
-          uv lock --upgrade --exclude-newer "20 days"
+          # Sets `down` to the packages uv.lock moved down. The helper's output
+          # is captured first so that its failure stops the step.
+          find_downgrades() {
+            local found
+            found="$(downgrades "$before" uv.lock)"
+            mapfile -t down < <(printf '%s' "$found")
+          }
+
+          uv lock --upgrade --exclude-newer "$COOLDOWN"
 
           # Lock again from the old lockfile, with the cutoff off for each
           # package that moved down, so it keeps its locked version, and every
-          # other package free to upgrade. Repeat in case that moves another down.
+          # other package free to upgrade. A second pass covers a package that
+          # the first one moves down; the third is a margin before failing.
           keep=()
           for _ in 1 2 3; do
-            mapfile -t down < <(downgrades "$before" uv.lock)
+            find_downgrades
             if [[ ${#down[@]} -eq 0 ]]; then
               break
             fi
@@ -124,9 +136,9 @@ jobs:
               args+=(--exclude-newer-package "$name=false")
             done
             cp "$before" uv.lock
-            uv lock --exclude-newer "20 days" "${args[@]}"
+            uv lock --exclude-newer "$COOLDOWN" "${args[@]}"
           done
-          mapfile -t down < <(downgrades "$before" uv.lock)
+          find_downgrades
           if [[ ${#down[@]} -ne 0 ]]; then
             echo "::error::The refresh still moves these down: ${down[*]}"
             exit 1
@@ -163,7 +175,7 @@ jobs:
           git config user.email "${bot_id}+${bot_login}@users.noreply.github.com"
           git switch --create "$BRANCH"
           git add uv.lock
-          git commit --message "chore: Refresh uv.lock within the 20-day cooldown"
+          git commit --message "$TITLE"
           git push --force origin "HEAD:refs/heads/$BRANCH"
 
       - name: 📬 Open or update the pull request
@@ -172,7 +184,10 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           DEFAULT_BRANCH: ${{ steps.repo.outputs.default-branch }}
         run: |
-          pr_number="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          # --head matches the branch name only, so skip any fork PR that shares it.
+          pr_number="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
+            --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')"
           if [[ -n "$pr_number" ]]; then
             echo "Updated open PR #$pr_number with the force-pushed branch."
             exit 0
@@ -189,5 +204,5 @@ jobs:
           gh pr create --repo "$GITHUB_REPOSITORY" \
             --base "$DEFAULT_BRANCH" \
             --head "$BRANCH" \
-            --title "chore: Refresh uv.lock within the 20-day cooldown" \
+            --title "$TITLE" \
             --body-file "$RUNNER_TEMP/pr-body.md"

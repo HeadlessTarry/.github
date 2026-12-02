@@ -1,11 +1,11 @@
 # 📖 Glossary
 
 **Reusable workflow**:
-A `workflow_call` workflow in this repo that other repos run through a caller. There are two: `auto-merge.yml` approves and auto-merges Dependabot PRs, and `update-deps.yml` refreshes `uv.lock` behind the 20-day cooldown and opens one PR for manual review.
+A `workflow_call` workflow in this repo that other repos run through a caller: `auto-merge.yml` or `update-deps.yml` (see [AGENTS.md](AGENTS.md)).
 _Avoid_: roster workflow, shared action
 
 **Caller**:
-A repo's own workflow that runs a reusable workflow, pinned by full commit SHA: a `pull_request_target` workflow for auto-merge, and a weekly scheduled workflow (with `workflow_dispatch`) for the lockfile refresh.
+A repo's own workflow that runs a reusable workflow, pinned by full commit SHA. The golden paths give each caller's exact contents.
 _Avoid_: stub (older docs), consumer workflow
 
 **Org rulesets**:
