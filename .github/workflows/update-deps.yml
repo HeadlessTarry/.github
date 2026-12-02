@@ -1,0 +1,128 @@
+---
+name: Update Dependencies
+
+# Refreshes uv.lock behind the same 20-day cooldown as Dependabot, and opens or
+# updates one pull request for manual review.
+#
+# Dependabot's uv support leaves transitive dependencies alone, so this runs
+# `uv lock --upgrade` to move every dependency, direct and transitive, to its
+# newest version within the existing constraints. Neither can push a transitive
+# dependency past its parent's upper bound: that needs the parent upgraded.
+#
+# Callers grant `permissions: {}`, so every git and gh call uses the
+# headlesstarry-auto-prs App token, never GITHUB_TOKEN.
+
+on:  # yamllint disable-line rule:truthy
+  workflow_call:
+    secrets:
+      AUTO_PRS_PRIVATE_KEY:
+        required: true
+
+permissions: {}
+
+jobs:
+  refresh-lockfile:
+    name: 🔒 Refresh Lockfile
+    runs-on: ubuntu-latest
+    permissions: {}
+    concurrency:
+      group: update-deps-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      BRANCH: deps/lockfile-refresh
+    steps:
+      - name: 🔑 Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.AUTO_PRS_CLIENT_ID }}
+          private-key: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
+          # Only what pushing the refresh branch and opening its PR need.
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: 🧭 Find the default branch
+        id: repo
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          default_branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
+          echo "default-branch=$default_branch" >> "$GITHUB_OUTPUT"
+
+      # The refresh always starts from the default branch, even when a manual
+      # run is dispatched from another branch, so its PR holds only uv.lock.
+      - name: ⤵️ Checkout repository
+        # zizmor: ignore[artipacked] the job pushes the refresh branch, so the checkout keeps the App token's credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ steps.repo.outputs.default-branch }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: 🛠️ Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          # A relative --exclude-newer needs 0.9.17+; 0.11.8+ keeps lockfiles stable.
+          version: "0.13.10"
+
+      # The cooldown lock records its cutoff in uv.lock, and every later
+      # --locked command run without the same flag then fails. The plain
+      # `uv lock` keeps the cooled versions and drops that record.
+      - name: 🔒 Upgrade dependencies behind the cooldown
+        run: |
+          uv lock --upgrade --exclude-newer "20 days"
+          uv lock
+
+      - name: 📝 Detect changes
+        id: diff
+        run: |
+          if git diff --quiet -- uv.lock; then
+            echo "uv.lock is unchanged; nothing to do."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: ✅ Check the new lockfile installs
+        if: steps.diff.outputs.changed == 'true'
+        run: uv sync --locked --all-extras --all-groups
+
+      - name: 📤 Push the refresh branch
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          bot_login="${APP_SLUG}[bot]"
+          bot_id="$(gh api "users/${bot_login}" --jq .id)"
+          git config user.name "$bot_login"
+          git config user.email "${bot_id}+${bot_login}@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git add uv.lock
+          git commit --message "chore: Refresh uv.lock within the 20-day cooldown"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+
+      - name: 📬 Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          DEFAULT_BRANCH: ${{ steps.repo.outputs.default-branch }}
+        run: |
+          pr_number="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [[ -n "$pr_number" ]]; then
+            echo "Updated open PR #$pr_number with the force-pushed branch."
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/pr-body.md" << 'EOF'
+          Refreshes `uv.lock` with `uv lock --upgrade --exclude-newer "20 days"`, the same 20-day cooldown Dependabot uses.
+
+          - Moves transitive dependencies, and direct ones Dependabot has not raised, to their newest versions within the existing constraints in `pyproject.toml`.
+          - Skips any version published in the last 20 days.
+          - A transitive dependency pinned below a parent's upper bound stays there: moving it needs the parent upgraded.
+
+          The workflow checked that the new lockfile installs (`uv sync --locked --all-extras --all-groups`). Review and merge it by hand: it is never auto-approved or auto-merged.
+          EOF
+          gh pr create --repo "$GITHUB_REPOSITORY" \
+            --base "$DEFAULT_BRANCH" \
+            --head "$BRANCH" \
+            --title "chore: Refresh uv.lock within the 20-day cooldown" \
+            --body-file "$RUNNER_TEMP/pr-body.md"
