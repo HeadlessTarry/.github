@@ -1,20 +1,20 @@
 # 🏢 HeadlessTarry/.github
 
-This repo holds the `HeadlessTarry` org's shared GitHub configuration. It contains the reusable Dependabot auto-merge workflow, the shared pre-commit hooks, the org rulesets and the script that applies them, and the default community health files. Terms are defined in [GLOSSARY.md](GLOSSARY.md); review rules live in [CODING_STANDARDS.md](CODING_STANDARDS.md).
+This repo holds the `HeadlessTarry` org's shared GitHub configuration. It contains the reusable Dependabot auto-merge and lockfile refresh workflows, the shared pre-commit hooks, the org rulesets and the script that applies them, and the default community health files. Terms are defined in [GLOSSARY.md](GLOSSARY.md); review rules live in [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
 The cross-repo conventions (issues, labels, commits, worktrees, pull requests) are in the Home repo's `AGENTS.md` (`HeadlessTarry/Token-Effort`).
 
 ## 🧭 Overview
 
 - **`.github/workflows/auto-merge.yml`**: the reusable workflow that approves and auto-merges Dependabot PRs. Every org repo calls it from a `pull_request_target` trigger. Each caller suppresses zizmor's `dangerous-triggers` finding on the condition that this workflow never checks out or runs pull request code. The `auto-merge-never-runs-pr-code` hook keeps that true, so keep any change to this workflow within that rule.
+- **`.github/workflows/update-deps.yml`**: the reusable workflow that refreshes `uv.lock` behind the 20-day cooldown and opens or updates one pull request for manual review. Every Python golden-path repo calls it from a scheduled caller. It is generic: keep anything specific to one repo out of it.
 - **`.pre-commit-hooks.yaml`** and **`src/headlesstarry_hooks/`**: the shared hooks (`commit-msg-format`, `check-markdown-links`, `check-markdown-links-online`) that every org repo pins by commit SHA, and the Markdown link checker behind them. This repo runs the same hooks from its own code; before changing one, read [docs/shared-hooks.md](docs/shared-hooks.md).
 - **`org-settings/`** and **`scripts/apply-org-settings.sh`**: the org rulesets and the Actions SHA-pinning policy. See [docs/org-settings.md](docs/org-settings.md).
 - **`SECURITY.md`**, **`CODE_OF_CONDUCT.md`**: defaults that GitHub serves to every org repo that has no copy of its own.
 
 The repo follows the Baseline and the Python golden path (see [.golden-path.yml](.golden-path.yml)). It differs from them in these ways:
 
-- **Caller name**: this repo's own caller is `.github/workflows/dependabot-auto-merge.yml`, because the reusable workflow already uses the Baseline's `auto-merge.yml` name.
-- **No `update-deps.yml` caller** (temporary): the Python golden path's `update-deps.yml` caller is missing until HeadlessTarry/.github#3 adds the shared lockfile-refresh workflow it runs. Dependabot's `uv` entry alone keeps `uv.lock` current.
+- **Caller names**: the reusable workflows already use the golden paths' caller names, so this repo's own callers are `.github/workflows/dependabot-auto-merge.yml` (for the Baseline's `auto-merge.yml`) and `.github/workflows/refresh-lockfile.yml` (for the Python golden path's `update-deps.yml`).
 
 ## 🚦 Gate
 

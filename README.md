@@ -4,13 +4,14 @@
 
 ## 🧭 About
 
-The shared GitHub configuration for the `HeadlessTarry` organization: a reusable workflow that auto-merges Dependabot PRs, the shared pre-commit hooks, the org rulesets and Actions policy, and the default community health files.
+The shared GitHub configuration for the `HeadlessTarry` organization: reusable workflows that auto-merge Dependabot PRs and refresh `uv` lockfiles, the shared pre-commit hooks, the org rulesets and Actions policy, and the default community health files.
 
 ## 🗂️ Layout
 
 | Path | Holds |
 | --- | --- |
 | [`.github/workflows/auto-merge.yml`](.github/workflows/auto-merge.yml) | The reusable workflow that approves and enables auto-merge for Dependabot PRs. Each org repo runs it from a caller workflow. |
+| [`.github/workflows/update-deps.yml`](.github/workflows/update-deps.yml) | The reusable workflow that refreshes `uv.lock` behind the 20-day cooldown and opens or updates one PR for manual review. Each Python repo runs it from a weekly caller workflow. |
 | [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml), [`src/headlesstarry_hooks/`](src/headlesstarry_hooks/) | The shared pre-commit hooks every org repo pins, and the Markdown link checker behind them |
 | [`org-settings/`](org-settings/) | The org rulesets, as JSON payloads |
 | [`scripts/apply-org-settings.sh`](scripts/apply-org-settings.sh) | Applies the org rulesets and the Actions SHA-pinning policy |
@@ -37,7 +38,8 @@ A repository that needs a different policy adds its own copy, which replaces the
 
 ## 🔐 Security
 
-- Callers reference the reusable workflow by **full commit SHA**, not a branch name, so a compromised `main` branch does not reach other repos.
-- Dependabot raises PRs to bump that SHA when the workflow changes, and those PRs go through the auto-merge workflow at the old pinned version.
-- Every caller runs it from `pull_request_target`, so the workflow must never check out or run pull request code. The `auto-merge-never-runs-pr-code` hook enforces this.
+- Callers reference a reusable workflow by **full commit SHA**, not a branch name, so a compromised `main` branch does not reach other repos.
+- Dependabot raises PRs to bump that SHA when a workflow changes, and those PRs go through the auto-merge workflow at the old pinned version.
+- Every auto-merge caller runs it from `pull_request_target`, so that workflow must never check out or run pull request code. The `auto-merge-never-runs-pr-code` hook enforces this.
+- The lockfile refresh workflow pushes and opens PRs with the `headlesstarry-auto-prs` App token, never `GITHUB_TOKEN`, and never approves or auto-merges its own PR.
 - The org rulesets require a reviewed pull request and passing checks for every change to `main` (see [docs/org-settings.md](docs/org-settings.md)).

@@ -1,0 +1,17 @@
+---
+name: Update Dependencies
+
+# yamllint disable-line rule:truthy
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  update-deps:
+    uses: HeadlessTarry/.github/.github/workflows/update-deps.yml@b7d5b3436a97160eb4857d3b2e95dbca137f1ce7
+    permissions: {}
+    secrets:
+      AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}

@@ -1,11 +1,11 @@
 # 📖 Glossary
 
 **Reusable workflow**:
-The `workflow_call` workflow in this repo that approves and auto-merges Dependabot PRs. Other repos run it through a caller.
+A `workflow_call` workflow in this repo that other repos run through a caller: `auto-merge.yml` or `update-deps.yml` (see [AGENTS.md](AGENTS.md)).
 _Avoid_: roster workflow, shared action
 
 **Caller**:
-A repo's own `pull_request_target` workflow that runs the reusable workflow, pinned by full commit SHA.
+A repo's own workflow that runs a reusable workflow, pinned by full commit SHA. The golden paths give each caller's exact contents.
 _Avoid_: stub (older docs), consumer workflow
 
 **Org rulesets**:
