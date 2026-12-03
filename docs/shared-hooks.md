@@ -6,7 +6,7 @@ This repo publishes the pre-commit hooks that every `HeadlessTarry` repo runs, i
 | --- | --- | --- |
 | `commit-msg-format` | commit message | The summary line is `type: Summary`, with `type` one of `feat`, `fix`, `docs` or `chore`. A scope, as in `feat(x): ...`, fails |
 | `check-markdown-links` | commit | Every relative link in a Markdown file resolves on disk. Links inside code fences, pure `#anchor` links and any link with a URI scheme (`https:`, `mailto:`) are skipped |
-| `check-markdown-links-online` | manual | The same check, plus every external `http(s)` URL responds. Each URL is fetched once, with one retry |
+| `check-markdown-links-online` | manual | The same check, plus every external `http(s)` URL responds. Each URL is fetched once, with one retry. A `github.com/HeadlessTarry/...` URL is not fetched: it is printed as `skipped link` and never fails, because GitHub answers 404 to an anonymous request for a private repo and only a token could check it |
 
 The link checker is the `check-markdown-links` console script from this repo's `headlesstarry-hooks` package, in [src/headlesstarry_hooks/](../src/headlesstarry_hooks/). It needs Python 3.14 or later; pre-commit refuses to install it on an older interpreter.
 
