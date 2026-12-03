@@ -13,6 +13,9 @@ LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 EXTERNAL = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 # The subset of EXTERNAL that --online fetches.
 WEB = re.compile(r"^https?://", re.IGNORECASE)
+# The subset of WEB that --online skips: GitHub answers 404 to an anonymous request for a
+# private HeadlessTarry repo, so only an authenticated request could check these URLs.
+HEADLESSTARRY_GITHUB = re.compile(r"^https?://github\.com/HeadlessTarry(?:[/?#]|$)", re.IGNORECASE)
 DEFAULT_TIMEOUT = 5.0
 USER_AGENT = "Mozilla/5.0 (compatible; headlesstarry-link-check)"
 
@@ -88,8 +91,13 @@ def main(argv: list[str] | None = None) -> int:
         for link in broken_links(path):
             print(f"{name}:{link.line}: broken link {link.target}")
             failed = True
-        if args.online:
-            pending.extend(link._replace(file=name) for link in links(path) if WEB.match(link.target))
+        if not args.online:
+            continue
+        for link in links(path):
+            if HEADLESSTARRY_GITHUB.match(link.target):
+                print(f"{name}:{link.line}: skipped link {link.target} (HeadlessTarry URLs need a token)")
+            elif WEB.match(link.target):
+                pending.append(link._replace(file=name))
 
     for link in online_failures(pending, args.timeout):
         print(f"{link.file}:{link.line}: dead link {link.target}")

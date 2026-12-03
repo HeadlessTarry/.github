@@ -1,6 +1,9 @@
 import shutil
 import subprocess
+import urllib.error
+import urllib.request
 from collections.abc import Callable
+from email.message import Message
 from pathlib import Path
 from typing import NamedTuple
 
@@ -93,6 +96,53 @@ def test_online_timing_out_url_fails(tmp_path: Path, run: Run, stub: Stub) -> No
     result = run(tmp_path, "--online", "--timeout", "0.08", "README.md")
     assert result.returncode == 1
     assert f"dead link {stub.url}/slow" in result.stdout
+
+
+@pytest.fixture
+def fetched_urls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Record every URL the checker tries to fetch; each fetch fails, as a 404 would."""
+    urls: list[str] = []
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> None:
+        urls.append(request.full_url)
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", Message(), None)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    return urls
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/HeadlessTarry/ForbiddenWorkshop/issues/1",
+        "https://github.com/headlesstarry/ForbiddenWorkshop/issues/1",
+        "http://github.com/HeadlessTarry/ForbiddenWorkshop/issues/1",
+        "https://github.com/HeadlessTarry",
+    ],
+)
+def test_online_skips_headlesstarry_github_urls_without_fetching(tmp_path: Path, run: Run, fetched_urls: list[str], url: str) -> None:
+    write(tmp_path / "README.md", f"ok\n[private]({url})\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 0
+    assert result.stdout == f"README.md:2: skipped link {url} (HeadlessTarry URLs need a token)\n"
+    assert fetched_urls == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/some-other-owner/does-not-exist-xyz",
+        "https://github.com/HeadlessTarryX/repo",
+        "https://example.com/HeadlessTarry/x",
+        "https://raw.githubusercontent.com/HeadlessTarry/repo/main/README.md",
+    ],
+)
+def test_online_still_fetches_urls_that_are_not_headlesstarry_github_urls(tmp_path: Path, run: Run, fetched_urls: list[str], url: str) -> None:
+    write(tmp_path / "README.md", f"[other]({url})\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 1
+    assert result.stdout == f"README.md:1: dead link {url}\n"
+    assert fetched_urls == [url, url]  # one retry
 
 
 def test_console_script_reports_a_broken_link(tmp_path: Path) -> None:
