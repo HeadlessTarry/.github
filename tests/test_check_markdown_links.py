@@ -99,7 +99,7 @@ def test_online_timing_out_url_fails(tmp_path: Path, run: Run, stub: Stub) -> No
 
 
 @pytest.fixture
-def fetched(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+def fetched_urls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record every URL the checker tries to fetch; each fetch fails, as a 404 would."""
     urls: list[str] = []
 
@@ -120,12 +120,12 @@ def fetched(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         "https://github.com/HeadlessTarry",
     ],
 )
-def test_online_skips_headlesstarry_github_urls_without_fetching(tmp_path: Path, run: Run, fetched: list[str], url: str) -> None:
+def test_online_skips_headlesstarry_github_urls_without_fetching(tmp_path: Path, run: Run, fetched_urls: list[str], url: str) -> None:
     write(tmp_path / "README.md", f"ok\n[private]({url})\n")
     result = run(tmp_path, "--online", "README.md")
     assert result.returncode == 0
     assert result.stdout == f"README.md:2: skipped link {url} (HeadlessTarry URLs need a token)\n"
-    assert fetched == []
+    assert fetched_urls == []
 
 
 @pytest.mark.parametrize(
@@ -137,12 +137,12 @@ def test_online_skips_headlesstarry_github_urls_without_fetching(tmp_path: Path,
         "https://raw.githubusercontent.com/HeadlessTarry/repo/main/README.md",
     ],
 )
-def test_online_still_fetches_urls_that_are_not_headlesstarry_github_urls(tmp_path: Path, run: Run, fetched: list[str], url: str) -> None:
+def test_online_still_fetches_urls_that_are_not_headlesstarry_github_urls(tmp_path: Path, run: Run, fetched_urls: list[str], url: str) -> None:
     write(tmp_path / "README.md", f"[other]({url})\n")
     result = run(tmp_path, "--online", "README.md")
     assert result.returncode == 1
     assert result.stdout == f"README.md:1: dead link {url}\n"
-    assert fetched == [url, url]  # one retry
+    assert fetched_urls == [url, url]  # one retry
 
 
 def test_console_script_reports_a_broken_link(tmp_path: Path) -> None:
