@@ -40,6 +40,6 @@ A repository that needs a different policy adds its own copy, which replaces the
 
 - Callers reference a reusable workflow by **full commit SHA**, not a branch name, so a compromised `main` branch does not reach other repos.
 - Dependabot raises PRs to bump that SHA when a workflow changes, and those PRs go through the auto-merge workflow at the old pinned version.
-- Every auto-merge caller runs it from `pull_request_target`, so that workflow must never check out or run pull request code. The `auto-merge-never-runs-pr-code` hook enforces this.
+- Every auto-merge caller runs it from `pull_request`, never `pull_request_target`, which GitHub blocks by default in public repos. The workflow holds an App token that can approve and merge, so it never checks out or runs pull request code. The `auto-merge-never-runs-pr-code` hook enforces this.
 - The lockfile refresh workflow pushes and opens PRs with the `headlesstarry-auto-prs` App token, never `GITHUB_TOKEN`, and never approves or auto-merges its own PR.
 - The org rulesets require a reviewed pull request and passing checks for every change to `main` (see [docs/org-settings.md](docs/org-settings.md)).

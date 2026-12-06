@@ -2,8 +2,7 @@
 name: Auto-Merge
 
 on:  # yamllint disable-line rule:truthy
-  # zizmor: ignore[dangerous-triggers] the called workflow never checks out or runs pull request code (the auto-merge-never-runs-pr-code hook enforces it)
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize]
 
 permissions: {}

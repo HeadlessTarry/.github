@@ -18,8 +18,7 @@ Create `.github/workflows/auto-merge.yml` in your repository with the following 
 name: Auto-Merge
 
 on:  # yamllint disable-line rule:truthy
-  # zizmor: ignore[dangerous-triggers] the called workflow in HeadlessTarry/.github never checks out or runs pull request code; it only reads the PR number to approve and auto-merge Dependabot PRs
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize]
 
 permissions: {}
@@ -32,7 +31,7 @@ jobs:
       AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
 ```
 
-This matches the caller in the "CI" section of the Baseline (`docs/golden-path/baseline.md` in `HeadlessTarry/Token-Effort`). This repo's `auto-merge-never-runs-pr-code` hook keeps the `dangerous-triggers` suppression true.
+This matches the caller in the "CI" section of the Baseline (`docs/golden-path/baseline.md` in `HeadlessTarry/Token-Effort`). The caller uses `pull_request`, not `pull_request_target`: GitHub blocks `pull_request_target` by default in public repositories, and `pull_request` is the lower-risk trigger.
 
 To find the latest commit SHA, visit [HeadlessTarry/.github](https://github.com/HeadlessTarry/.github) and copy the full commit hash from the latest commit on the `main` branch.
 
@@ -53,13 +52,15 @@ Add the following secrets to your repository (**Settings** → **Secrets and var
 | --- | --- |
 | `AUTO_PRS_PRIVATE_KEY` | The PEM private key for the `headlesstarry-auto-prs` GitHub App |
 
-Also add the following **variable** (**Settings** → **Secrets and variables** → **Actions** → **Variables** tab → **New repository variable**):
+Add the same secret, with the same value, as a **Dependabot** secret (**Settings** → **Secrets and variables** → **Dependabot** → **New repository secret**). A run that Dependabot triggers reads only Dependabot secrets, so auto-merge needs this copy.
+
+The lockfile refresh also needs the following **variable** (**Settings** → **Secrets and variables** → **Actions** → **Variables** tab → **New repository variable**). Auto-merge does not read it: the reusable workflow carries the client ID inline.
 
 | Variable name | Value |
 | --- | --- |
 | `AUTO_PRS_CLIENT_ID` | The Client ID of the `headlesstarry-auto-prs` GitHub App (starts with `Iv`) |
 
-> **Note:** If you're retrofitting an org that has multiple consumer repos, these can also be configured as **organization secrets/variables** (accessible to all repos) rather than per-repo. The reusable workflow resolves them from the calling repository's context.
+> **Note:** In the `HeadlessTarry` org these are configured once, as an org Actions secret, an org Dependabot secret and an org variable, all accessible to every repo, rather than per repo. The reusable workflow resolves them from the calling repository's context.
 
 ## 🧩 Step 4: Enable auto-merge in repository settings
 
@@ -151,7 +152,7 @@ Verify that:
 
 Dependabot will automatically create a PR to bump the SHA in your caller workflow. That PR will go through the auto-merge system itself, using the old pinned version. Once merged, future PRs will use the new version.
 
-Because Dependabot PRs come from a fork, the workflow uses `pull_request_target` (not `pull_request`) so it runs in the context of the base repository and has access to secrets.
+GitHub treats a `pull_request` run that Dependabot triggers like a run from a fork: it gets a read-only `GITHUB_TOKEN` and only Dependabot secrets. So `AUTO_PRS_PRIVATE_KEY` must also be a Dependabot secret (see [Step 3](#-step-3-add-repository-secrets)), and the reusable workflow carries the App's client ID inline instead of reading `vars.AUTO_PRS_CLIENT_ID`.
 
 ## 🔒 Adding the lockfile refresh
 
