@@ -11,7 +11,7 @@ permissions: {}
 
 jobs:
   update-deps:
-    uses: HeadlessTarry/.github/.github/workflows/update-deps.yml@374ccba81ea90c367d7b92ef6e1fd4163c12145a
+    uses: HeadlessTarry/.github/.github/workflows/update-deps.yml@7329455240d2b6ea24c8d2833fdd6ad97bfe855a
     permissions: {}
     secrets:
       AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
