@@ -9,7 +9,7 @@ permissions: {}
 
 jobs:
   auto-merge:
-    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@25604f1ac52b99d8e1cf6be00d1535dd5eabcfc1
+    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@7329455240d2b6ea24c8d2833fdd6ad97bfe855a
     permissions: {}
     secrets:
       AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
