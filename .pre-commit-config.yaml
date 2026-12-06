@@ -97,8 +97,8 @@ repos:
     hooks:
       - id: auto-merge-never-runs-pr-code
         name: Check the reusable auto-merge workflow never checks out or runs PR code
-        # Every caller suppresses zizmor's dangerous-triggers finding on
-        # pull_request_target because this workflow never touches PR code.
+        # The workflow holds an App token that can approve and merge, so it
+        # never touches PR code: defence in depth for its Dependabot callers.
         entry: 'actions/checkout|\bgit\s+(clone|fetch|checkout|switch|pull)\b|\bgh\s+pr\s+(checkout|diff)\b|refs/pull/|head_ref|pull_request\.head|\.head\.(sha|ref)|uses:\s*\./'
         language: pygrep
         files: ^\.github/workflows/auto-merge\.yml$

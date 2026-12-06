@@ -29,7 +29,7 @@ Each hook's arguments, file filters and versions live in [.pre-commit-config.yam
 | `zizmor`, `actionlint` | Insecure patterns and validity in GitHub workflows |
 | `markdownlint-cli2` | Markdown structure ([.markdownlint-cli2.yaml](../.markdownlint-cli2.yaml)) |
 | `yamllint` | YAML syntax and style ([.yamllint](../.yamllint)) |
-| `auto-merge-never-runs-pr-code` | The reusable auto-merge workflow never checks out or fetches code, and never reads the pull request head |
+| `auto-merge-never-runs-pr-code` | The reusable auto-merge workflow, which holds an App token that can approve and merge, never checks out or fetches code, and never reads the pull request head |
 
 These hooks run at other stages:
 

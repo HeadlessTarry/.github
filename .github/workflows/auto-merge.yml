@@ -24,7 +24,10 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
-          client-id: ${{ vars.AUTO_PRS_CLIENT_ID }}
+          # The headlesstarry-auto-prs client ID, a public identifier, inline
+          # because GitHub does not document vars.* as readable in
+          # Dependabot-triggered runs. update-deps.yml carries the same value.
+          client-id: Iv23liT5Oy9FpiQO3aBg
           private-key: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
           # Only what approving and enabling auto-merge need.
           permission-contents: write
