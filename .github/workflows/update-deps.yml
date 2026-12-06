@@ -39,7 +39,9 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
-          client-id: ${{ vars.AUTO_PRS_CLIENT_ID }}
+          # The headlesstarry-auto-prs client ID, a public identifier, inline
+          # as in auto-merge.yml so the org keeps no AUTO_PRS_CLIENT_ID variable.
+          client-id: Iv23liT5Oy9FpiQO3aBg
           private-key: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
           # Only what pushing the refresh branch and opening its PR need.
           permission-contents: write

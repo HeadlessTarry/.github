@@ -54,13 +54,9 @@ Add the following secrets to your repository (**Settings** → **Secrets and var
 
 Add the same secret, with the same value, as a **Dependabot** secret (**Settings** → **Secrets and variables** → **Dependabot** → **New repository secret**). A run that Dependabot triggers reads only Dependabot secrets, so auto-merge needs this copy.
 
-The lockfile refresh also needs the following **variable** (**Settings** → **Secrets and variables** → **Actions** → **Variables** tab → **New repository variable**). Auto-merge does not read it: the reusable workflow carries the client ID inline.
+No variable is needed. The reusable workflows carry the App's client ID inline, because it is a public identifier.
 
-| Variable name | Value |
-| --- | --- |
-| `AUTO_PRS_CLIENT_ID` | The Client ID of the `headlesstarry-auto-prs` GitHub App (starts with `Iv`) |
-
-> **Note:** In the `HeadlessTarry` org these are configured once, as an org Actions secret, an org Dependabot secret and an org variable, all accessible to every repo, rather than per repo. The reusable workflow resolves them from the calling repository's context.
+> **Note:** In the `HeadlessTarry` org the key is configured once, as an org Actions secret and an org Dependabot secret, both accessible to every repo, rather than per repo. The reusable workflow resolves it from the calling repository's context.
 
 ## 🧩 Step 4: Enable auto-merge in repository settings
 
@@ -152,12 +148,12 @@ Verify that:
 
 Dependabot will automatically create a PR to bump the SHA in your caller workflow. That PR will go through the auto-merge system itself, using the old pinned version. Once merged, future PRs will use the new version.
 
-GitHub treats a `pull_request` run that Dependabot triggers like a run from a fork: it gets a read-only `GITHUB_TOKEN` and only Dependabot secrets. So `AUTO_PRS_PRIVATE_KEY` must also be a Dependabot secret (see [Step 3](#-step-3-add-repository-secrets)), and the reusable workflow carries the App's client ID inline instead of reading `vars.AUTO_PRS_CLIENT_ID`.
+GitHub treats a `pull_request` run that Dependabot triggers like a run from a fork: it gets a read-only `GITHUB_TOKEN` and only Dependabot secrets. So `AUTO_PRS_PRIVATE_KEY` must also be a Dependabot secret (see [Step 3](#-step-3-add-repository-secrets)). `vars.*` is not documented as readable in such a run, so the reusable workflows carry the App's client ID inline instead of in a variable.
 
 ## 🔒 Adding the lockfile refresh
 
 A Python golden-path repository also calls the reusable `update-deps.yml` workflow. Every Monday it refreshes `uv.lock` behind the 20-day cooldown and opens or updates one pull request from `headlesstarry-auto-prs` for manual review. That pull request is never auto-approved or auto-merged.
 
-1. Complete [Step 2](#-step-2-install-the-github-app) and [Step 3](#-step-3-add-repository-secrets). The refresh uses the same GitHub App, secret and variable as auto-merge.
+1. Complete [Step 2](#-step-2-install-the-github-app) and [Step 3](#-step-3-add-repository-secrets). The refresh uses the same GitHub App and Actions secret as auto-merge.
 2. Add the caller, `.github/workflows/update-deps.yml`. Copy it from the `update-deps.yml` block in the Python golden path (`docs/golden-path/python.md` in `HeadlessTarry/Token-Effort`), replacing `<sha>` with the latest commit SHA from this repo, as in [Step 1](#-step-1-add-the-caller-workflow).
 3. Run the **Update Dependencies** workflow once by hand (**Actions** → **Update Dependencies** → **Run workflow**). It succeeds with no pull request when `uv.lock` is already fresh.
