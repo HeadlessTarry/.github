@@ -73,6 +73,9 @@ jobs:
       # Never moves a version down. A version already locked that is newer
       # than the cutoff (a Dependabot patch bump after its 10-day cooldown, say)
       # keeps its locked version; every other package upgrades behind the cutoff.
+      # Such a version can be the one that pyproject.toml or another package
+      # requires, and a lock that excludes it then has no solution. So those
+      # packages are held from the first lock on, not found by it failing.
       - name: 🔒 Upgrade dependencies behind the cooldown
         run: |
           before="$RUNNER_TEMP/uv.lock.before"
@@ -116,21 +119,32 @@ jobs:
             mapfile -t moved_down < <(printf '%s' "$found")
           }
 
-          cooldown="$COOLDOWN_DAYS days"
-          uv lock --upgrade --exclude-newer "$cooldown"
+          # Prints the packages of lockfile $1 whose files were all uploaded after
+          # the cutoff $2, so the cutoff leaves them no version to lock.
+          print_locked_past_cutoff() {
+            local lockfile="$1" cutoff="$2"
+            uv run --no-project python - "$lockfile" "$cutoff" << 'EOF'
+          import sys
+          import tomllib
+          from datetime import datetime
 
-          # Lock again from the old lockfile, with the cutoff off for each
-          # package that moved down, so it keeps its locked version, and every
-          # other package free to upgrade. A second pass covers a package that
-          # the first one moves down; the third is a margin before failing.
-          held_packages=()
-          for _ in 1 2 3; do
-            detect_moved_down
-            if [[ ${#moved_down[@]} -eq 0 ]]; then
-              break
-            fi
-            echo "Keeping the locked version of: ${moved_down[*]}"
-            held_packages+=("${moved_down[@]}")
+          cutoff = datetime.fromisoformat(sys.argv[2])
+          with open(sys.argv[1], "rb") as lockfile:
+              packages = tomllib.load(lockfile).get("package", [])
+          held = set()
+          for package in packages:
+              files = [*package.get("wheels", []), *([package["sdist"]] if "sdist" in package else [])]
+              uploads = [datetime.fromisoformat(file["upload-time"]) for file in files if "upload-time" in file]
+              if uploads and min(uploads) > cutoff:
+                  held.add(package["name"])
+          print("\n".join(sorted(held)))
+          EOF
+          }
+
+          # Locks again from the old lockfile, with the cutoff off for each held
+          # package, so it keeps its locked version, and every other package free
+          # to upgrade.
+          lock_holding() {
             mapfile -t names < <(sed -n 's/^name = "\(.*\)"$/\1/p' uv.lock | sort -u)
             args=()
             for name in "${names[@]}"; do
@@ -143,6 +157,28 @@ jobs:
             done
             cp "$before" uv.lock
             uv lock --exclude-newer "$cooldown" "${args[@]}"
+          }
+
+          cooldown="$COOLDOWN_DAYS days"
+          cutoff="$(date --utc --date "$cooldown ago" +%Y-%m-%dT%H:%M:%SZ)"
+          found="$(print_locked_past_cutoff "$before" "$cutoff")"
+          mapfile -t held_packages < <(printf '%s' "$found")
+          if [[ ${#held_packages[@]} -ne 0 ]]; then
+            echo "Keeping the locked version of: ${held_packages[*]}"
+          fi
+          lock_holding
+
+          # Lock again for each package that still moved down, so it keeps its
+          # locked version too. A second pass covers a package that the first
+          # one moves down; the third is a margin before failing.
+          for _ in 1 2 3; do
+            detect_moved_down
+            if [[ ${#moved_down[@]} -eq 0 ]]; then
+              break
+            fi
+            echo "Keeping the locked version of: ${moved_down[*]}"
+            held_packages+=("${moved_down[@]}")
+            lock_holding
           done
           detect_moved_down
           if [[ ${#moved_down[@]} -ne 0 ]]; then
