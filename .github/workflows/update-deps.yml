@@ -122,7 +122,8 @@ jobs:
           # Prints the packages of lockfile $1 whose files were all uploaded after
           # the cutoff $2, so the cutoff leaves them no version to lock.
           print_locked_past_cutoff() {
-            uv run --no-project python - "$1" "$2" << 'EOF'
+            local lockfile="$1" cutoff="$2"
+            uv run --no-project python - "$lockfile" "$cutoff" << 'EOF'
           import sys
           import tomllib
           from datetime import datetime
