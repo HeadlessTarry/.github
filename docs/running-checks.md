@@ -10,7 +10,7 @@ Run all project checks to confirm changes are working correctly. CI runs the sam
 
 ## 🧭 Two Tiers
 
-- **The commit-time hooks are the guard.** It runs on every commit and aims at about 3 seconds in total for a typical commit. This is a guideline, not an enforced limit.
+- **The commit-time hooks are the guard.** They run on every commit and aim at about 3 seconds in total for a typical commit. This is a guideline, not an enforced limit.
 - **`run_checks.sh` is everything.** It runs every hook on all files, then the Markdown link check with external URLs, then the tests with a 90% coverage gate. CI runs exactly this script, so any CI failure reproduces locally. SonarQube is the one CI-only check: it runs after `run_checks.sh` passes.
 
 ## 🪝 Commit-Time Hooks

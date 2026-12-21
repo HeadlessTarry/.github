@@ -8,7 +8,7 @@ This repo publishes the pre-commit hooks that every `HeadlessTarry` repo runs, i
 | `check-markdown-links` | commit | Every relative link in a Markdown file resolves on disk. Links inside code fences, pure `#anchor` links and any link with a URI scheme (`https:`, `mailto:`) are skipped |
 | `check-markdown-links-online` | manual | The same check, plus every external `http(s)` URL responds. Each URL is fetched once, with one retry. A `github.com/HeadlessTarry/...` URL is not fetched: it is printed as `skipped link` and never fails, because GitHub answers 404 to an anonymous request for a private repo and only a token could check it |
 
-The link checker is the `check-markdown-links` console script from this repo's `headlesstarry-hooks` package, in [src/headlesstarry_hooks/](../src/headlesstarry_hooks/). It needs Python 3.14 or later; the hook runner refuses to install it on an older interpreter.
+The link checker is the `check-markdown-links` console script from this repo's `headlesstarry-hooks` package, in [src/headlesstarry_hooks/](../src/headlesstarry_hooks/). It needs Python 3.14 or later; prek refuses to install it on an older interpreter.
 
 ## 📌 Pinning the hooks in a repo
 
