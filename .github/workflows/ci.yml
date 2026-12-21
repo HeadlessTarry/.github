@@ -86,6 +86,6 @@ jobs:
     # although the gate passes.
     if: ${{ !cancelled() && needs.required-checks.result == 'success' }}
     permissions: {}
-    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@7329455240d2b6ea24c8d2833fdd6ad97bfe855a
+    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@4e7492f26cf9db491c12cecb6aeb098c6835fd13
     secrets:
       AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
