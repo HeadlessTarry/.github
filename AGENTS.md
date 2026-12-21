@@ -14,7 +14,7 @@ The cross-repo conventions (issues, labels, commits, worktrees, pull requests) a
 
 The repo follows the Baseline and the Python golden path (see [.golden-path.yml](.golden-path.yml)). It differs from them in these ways:
 
-- **Caller names**: the reusable workflows already use the golden paths' caller names, so this repo's own lockfile refresh caller is `.github/workflows/refresh-lockfile.yml` (for the Python golden path's `update-deps.yml`). Its auto-merge caller is the `auto-merge` job in `ci.yml`, not a separate workflow.
+- **Caller names**: the reusable workflows already use the golden paths' caller names, so this repo's own lockfile refresh caller is `.github/workflows/refresh-lockfile.yml` (for the Python golden path's `update-deps.yml`). Its auto-merge caller is the `auto-merge` job in `ci.yml`.
 
 ## 🚦 Gate
 

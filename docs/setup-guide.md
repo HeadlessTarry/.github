@@ -129,7 +129,7 @@ The `auto-merge` job runs only after `🚦 Required Checks` succeeds, so it is s
 
 When a human pushes a fix to a Dependabot PR's branch, green CI still enables auto-merge, but the bot does not approve. The step runs only when `dependabot[bot]` sent the event (`github.event.sender.login`). That push also dismisses the earlier approval, because the org review ruleset dismisses stale reviews, so the PR needs a human approval before it merges.
 
-A failed approval fails the job. It no longer passes silently.
+A failed approval fails the job.
 
 ### PR not merging even with auto-merge and all checks passing
 
