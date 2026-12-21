@@ -13,12 +13,9 @@ jobs:
   auto-merge:
     name: 🔄 Auto-Merge
     runs-on: ubuntu-latest
-    # Dependabot must have opened the PR and sent this event, so a PR that a
-    # human has since pushed to is not approved. zizmor flags github.actor as
-    # spoofable; the event's sender is the pusher on `synchronize`.
-    if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.sender.login == 'dependabot[bot]'
+    # Auto-merge applies to any PR that Dependabot opened, so a human fix pushed
+    # to a red Dependabot PR still merges once CI is green.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
       - name: 🔑 Generate GitHub App token
         id: app-token
@@ -34,11 +31,15 @@ jobs:
           permission-pull-requests: write
 
       - name: ✅ Auto-approve PR
+        # Only Dependabot's own push is approved, so a PR that a human has since
+        # pushed to needs a human approval. zizmor flags github.actor as
+        # spoofable; the event's sender is the pusher on `synchronize`.
+        if: github.event.sender.login == 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           gh pr review --approve "${{ github.event.pull_request.number }}" \
-            --repo "${{ github.repository }}" || true
+            --repo "${{ github.repository }}"
 
       - name: ▶️ Enable auto-merge
         env:

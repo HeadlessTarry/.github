@@ -40,6 +40,7 @@ jobs:
   sonarqube:
     name: 🔍 SonarQube Scan
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [checks]
     permissions:
       contents: read
@@ -57,6 +58,8 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16  # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: -Dsonar.qualitygate.wait=${{ github.event_name == 'pull_request' }}
 
   required-checks:
     name: 🚦 Required Checks
@@ -75,3 +78,14 @@ jobs:
               exit 1
             fi
           done
+
+  auto-merge:
+    name: 🔄 Auto-Merge
+    needs: [required-checks]
+    # Without this, a job skipped by its own `if:` would also skip this one,
+    # although the gate passes.
+    if: ${{ !cancelled() && needs.required-checks.result == 'success' }}
+    permissions: {}
+    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@7329455240d2b6ea24c8d2833fdd6ad97bfe855a
+    secrets:
+      AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}

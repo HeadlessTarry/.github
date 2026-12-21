@@ -9,29 +9,26 @@ This guide walks through adding Dependabot auto-merge to a repository in the `He
 - The repository must have CI checks defined in a GitHub Actions workflow
 - The `headlesstarry-auto-prs` GitHub App must be installed on the repository (see [Step 2](#-step-2-install-the-github-app))
 
-## 🧩 Step 1: Add the caller workflow
+## 🧩 Step 1: Add the caller job
 
-Create `.github/workflows/auto-merge.yml` in your repository with the following content, replacing `<full-commit-sha>` with the latest commit SHA from this repo:
+Add a final `auto-merge` job to your repository's `.github/workflows/ci.yml`, after the `required-checks` job that emits `🚦 Required Checks`. Replace `<full-commit-sha>` with the latest commit SHA from this repo:
 
 ```yaml
----
-name: Auto-Merge
-
-on:  # yamllint disable-line rule:truthy
-  pull_request:
-    types: [opened, synchronize]
-
-permissions: {}
-
-jobs:
   auto-merge:
-    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@<full-commit-sha>
+    name: 🔄 Auto-Merge
+    needs: [required-checks]
+    # Without this, a job skipped by its own `if:` would also skip this one,
+    # although the gate passes.
+    if: ${{ !cancelled() && needs.required-checks.result == 'success' }}
     permissions: {}
+    uses: HeadlessTarry/.github/.github/workflows/auto-merge.yml@<full-commit-sha>
     secrets:
       AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
 ```
 
-This matches the caller in the "CI" section of the Baseline (`docs/golden-path/baseline.md` in `HeadlessTarry/Token-Effort`). The caller uses `pull_request`, not `pull_request_target`: GitHub blocks `pull_request_target` by default in public repositories, and `pull_request` is the lower-risk trigger.
+This matches the caller in the "CI" section of the Baseline (`docs/golden-path/baseline.md` in `HeadlessTarry/Token-Effort`). The job runs inside the `pull_request` run of `ci.yml`, not `pull_request_target`: GitHub blocks `pull_request_target` by default in public repositories, and `pull_request` is the lower-risk trigger. It starts only after `🚦 Required Checks` succeeds, so a pull request with failing or cancelled checks is never approved or auto-merged. On a push to `main` the reusable workflow's own condition skips it.
+
+If `ci.yml` has a SonarQube scan job, make `🚦 Required Checks` cover Sonar's verdict: give the job `timeout-minutes: 5` and pass `-Dsonar.qualitygate.wait=${{ github.event_name == 'pull_request' }}` as the scan action's `args`. If the verdict arrives after the cap, use **Re-run failed jobs**.
 
 To find the latest commit SHA, visit [HeadlessTarry/.github](https://github.com/HeadlessTarry/.github) and copy the full commit hash from the latest commit on the `main` branch.
 
@@ -92,10 +89,10 @@ The **Require a pull request before merging** rule is sufficient to prevent dire
 ## 🧩 Step 6: Verify the setup
 
 1. Wait for Dependabot to create a PR (or trigger one manually by updating a dependency)
-2. Check that the **Auto-Merge** workflow runs on the PR
+2. Wait for `🚦 Required Checks` to finish. The **Auto-Merge** job runs only after it succeeds
 3. Verify the PR shows an approval from `headlesstarry-auto-prs[bot]`
-4. Verify the PR shows "Auto-merge enabled" with the squash merge strategy
-5. Confirm the PR is merged automatically after all required checks pass
+4. Verify the PR is either merged already or shows "Auto-merge enabled" with the squash merge strategy. When the PR is already mergeable, `gh pr merge --auto` merges it immediately without enabling auto-merge, so both outcomes are correct
+5. If the PR shows "Auto-merge enabled", confirm it is merged automatically after all required checks pass
 
 ## 🔧 Troubleshooting
 
@@ -126,14 +123,13 @@ After updating the app's permissions, you must re-approve the app installation o
 
 The **Restrict updates** rule is enabled on the ruleset targeting `main`. This rule is incompatible with GitHub's native auto-merge. Disable it — the **Require a pull request before merging** rule is sufficient to prevent direct pushes.
 
-### Auto-merge workflow skipped
+### Auto-merge job skipped
 
-The workflow runs only when `dependabot[bot]` both opened the PR and sent the event that triggered the run (`github.event.pull_request.user.login` and `github.event.sender.login`). It skips:
+The `auto-merge` job runs only after `🚦 Required Checks` succeeds, so it is skipped when that job failed or was cancelled. The reusable workflow also skips the job when `dependabot[bot]` did not open the PR (`github.event.pull_request.user.login`), which covers human PRs and pushes to `main`.
 
-- PRs opened by anyone other than Dependabot
-- runs triggered by a push from anyone other than Dependabot, such as a human pushing a fix to a Dependabot PR's branch
+When a human pushes a fix to a Dependabot PR's branch, green CI still enables auto-merge, but the bot does not approve. The step runs only when `dependabot[bot]` sent the event (`github.event.sender.login`). That push also dismisses the earlier approval, because the org review ruleset dismisses stale reviews, so the PR needs a human approval before it merges.
 
-That push also dismisses the earlier approval, because the org review ruleset dismisses stale reviews. The PR then needs a human approval before it merges.
+A failed approval fails the job.
 
 ### PR not merging even with auto-merge and all checks passing
 
@@ -155,5 +151,5 @@ GitHub treats a `pull_request` run that Dependabot triggers like a run from a fo
 A Python golden-path repository also calls the reusable `update-deps.yml` workflow. Every Monday it refreshes `uv.lock` behind the 20-day cooldown and opens or updates one pull request from `headlesstarry-auto-prs` for manual review. That pull request is never auto-approved or auto-merged.
 
 1. Complete [Step 2](#-step-2-install-the-github-app) and [Step 3](#-step-3-add-repository-secrets). The refresh uses the same GitHub App and Actions secret as auto-merge.
-2. Add the caller, `.github/workflows/update-deps.yml`. Copy it from the `update-deps.yml` block in the Python golden path (`docs/golden-path/python.md` in `HeadlessTarry/Token-Effort`), replacing `<sha>` with the latest commit SHA from this repo, as in [Step 1](#-step-1-add-the-caller-workflow).
+2. Add the caller, `.github/workflows/update-deps.yml`. Copy it from the `update-deps.yml` block in the Python golden path (`docs/golden-path/python.md` in `HeadlessTarry/Token-Effort`), replacing `<sha>` with the latest commit SHA from this repo, as in [Step 1](#-step-1-add-the-caller-job).
 3. Run the **Update Dependencies** workflow once by hand (**Actions** → **Update Dependencies** → **Run workflow**). It succeeds with no pull request when `uv.lock` is already fresh.

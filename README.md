@@ -10,7 +10,7 @@ The shared GitHub configuration for the `HeadlessTarry` organization: reusable w
 
 | Path | Holds |
 | --- | --- |
-| [`.github/workflows/auto-merge.yml`](.github/workflows/auto-merge.yml) | The reusable workflow that approves and enables auto-merge for Dependabot PRs. Each org repo runs it from a caller workflow. |
+| [`.github/workflows/auto-merge.yml`](.github/workflows/auto-merge.yml) | The reusable workflow that approves and enables auto-merge for Dependabot PRs. Each org repo runs it from a final `auto-merge` job in its `ci.yml`, after `🚦 Required Checks` succeeds. |
 | [`.github/workflows/update-deps.yml`](.github/workflows/update-deps.yml) | The reusable workflow that refreshes `uv.lock` behind the 20-day cooldown and opens or updates one PR for manual review. Each Python repo runs it from a weekly caller workflow. |
 | [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml), [`src/headlesstarry_hooks/`](src/headlesstarry_hooks/) | The shared pre-commit hooks every org repo pins, and the Markdown link checker behind them |
 | [`org-settings/`](org-settings/) | The org rulesets, as JSON payloads |
