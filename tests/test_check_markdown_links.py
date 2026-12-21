@@ -23,7 +23,7 @@ Run = Callable[..., Result]
 
 @pytest.fixture
 def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Run:
-    """Call main(argv) in-process from a working directory, as pre-commit runs it from the repo root."""
+    """Call main(argv) in-process from a working directory, as prek runs it from the repo root."""
 
     def call(cwd: Path, *args: str) -> Result:
         monkeypatch.chdir(cwd)
