@@ -1,4 +1,4 @@
-"""The shared hooks as a consuming repo runs them: `pre-commit try-repo` against this checkout, from another git repo."""
+"""The shared hooks as a consuming repo runs them: `prek try-repo` against this checkout, from another git repo."""
 
 import os
 import shutil
@@ -11,7 +11,7 @@ import pytest
 from tests.conftest import Stub
 
 CHECKOUT = Path(__file__).resolve().parents[1]
-# What pre-commit needs to install and run the hooks.
+# What prek needs to install and run the hooks.
 HOOK_FILES = [".pre-commit-hooks.yaml", "pyproject.toml", "src"]
 
 
@@ -36,9 +36,9 @@ def hooks_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture(scope="module")
-def pre_commit_home(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A pre-commit cache shared by this module's tests and kept apart from the developer's own."""
-    return tmp_path_factory.mktemp("pre-commit-home")
+def prek_home(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A prek cache shared by this module's tests and kept apart from the developer's own."""
+    return tmp_path_factory.mktemp("prek-home")
 
 
 @pytest.fixture
@@ -50,12 +50,12 @@ def consumer(tmp_path: Path) -> Path:
     return repo
 
 
-def try_repo(hooks_repo: Path, consumer: Path, pre_commit_home: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run `pre-commit try-repo <hooks_repo> [hook id] [options]` from the consumer repo."""
+def try_repo(hooks_repo: Path, consumer: Path, prek_home: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run `prek try-repo <hooks_repo> [hook id] [options]` from the consumer repo."""
     subprocess.run(["git", "add", "--all"], cwd=consumer, check=True)
-    env = {**os.environ, "PRE_COMMIT_HOME": str(pre_commit_home)}
+    env = {**os.environ, "PREK_HOME": str(prek_home)}
     return subprocess.run(
-        [sys.executable, "-m", "pre_commit", "try-repo", str(hooks_repo), *args],
+        [sys.executable, "-m", "prek", "try-repo", str(hooks_repo), *args],
         cwd=consumer,
         env=env,
         capture_output=True,
@@ -73,30 +73,30 @@ def try_repo(hooks_repo: Path, consumer: Path, pre_commit_home: Path, *args: str
         ("feat(scope): Add x\n", False),
     ],
 )
-def test_commit_msg_format(hooks_repo: Path, consumer: Path, pre_commit_home: Path, message: str, passes: bool) -> None:
+def test_commit_msg_format(hooks_repo: Path, consumer: Path, prek_home: Path, message: str, passes: bool) -> None:
     msg_file = consumer.parent / "COMMIT_EDITMSG"
     msg_file.write_text(message, encoding="utf-8", newline="\n")
-    result = try_repo(hooks_repo, consumer, pre_commit_home, "commit-msg-format", "--hook-stage", "commit-msg", "--commit-msg-filename", str(msg_file))
+    result = try_repo(hooks_repo, consumer, prek_home, "commit-msg-format", "--hook-stage", "commit-msg", "--commit-msg-filename", str(msg_file))
     assert (result.returncode == 0) is passes, result.stdout
 
 
-def test_check_markdown_links_reports_broken_relative_links_and_never_fetches(hooks_repo: Path, consumer: Path, pre_commit_home: Path, stub: Stub) -> None:
+def test_check_markdown_links_reports_broken_relative_links_and_never_fetches(hooks_repo: Path, consumer: Path, prek_home: Path, stub: Stub) -> None:
     (consumer / "README.md").write_text(f"[gone](missing.md)\n[dead]({stub.url}/dead)\n", encoding="utf-8", newline="\n")
-    result = try_repo(hooks_repo, consumer, pre_commit_home, "check-markdown-links", "--all-files")
+    result = try_repo(hooks_repo, consumer, prek_home, "check-markdown-links", "--all-files")
     assert result.returncode == 1, result.stdout
     assert "README.md:1: broken link missing.md" in result.stdout
     assert "dead link" not in result.stdout
     assert stub.hits == {}
 
 
-def test_check_markdown_links_online_runs_only_at_the_manual_stage_and_reports_dead_urls(hooks_repo: Path, consumer: Path, pre_commit_home: Path, stub: Stub) -> None:
+def test_check_markdown_links_online_runs_only_at_the_manual_stage_and_reports_dead_urls(hooks_repo: Path, consumer: Path, prek_home: Path, stub: Stub) -> None:
     (consumer / "README.md").write_text(f"[dead]({stub.url}/dead)\n", encoding="utf-8", newline="\n")
-    every_commit_time_hook = try_repo(hooks_repo, consumer, pre_commit_home, "--all-files")
+    every_commit_time_hook = try_repo(hooks_repo, consumer, prek_home, "--all-files")
     assert every_commit_time_hook.returncode == 0, every_commit_time_hook.stdout
     assert "external URLs included" not in every_commit_time_hook.stdout
     assert stub.hits == {}
 
-    manual = try_repo(hooks_repo, consumer, pre_commit_home, "check-markdown-links-online", "--all-files", "--hook-stage", "manual")
+    manual = try_repo(hooks_repo, consumer, prek_home, "check-markdown-links-online", "--all-files", "--hook-stage", "manual")
     assert manual.returncode == 1, manual.stdout
     assert f"README.md:1: dead link {stub.url}/dead" in manual.stdout
     assert stub.hits == {"/dead": 2}  # one fetch and one retry

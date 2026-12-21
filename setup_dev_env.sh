@@ -8,7 +8,7 @@ uv sync --locked --no-build
 
 echo ""
 echo "🪝 Setting up git hooks..."
-uv run --locked --no-build pre-commit install
+uv run --locked --no-build prek install --scope repo
 
 echo ""
 echo "🔍 Let's just check everything is working..."
