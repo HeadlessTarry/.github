@@ -17,7 +17,7 @@ class Stub:
     """The stub's base URL, and what it has received so far.
 
     Paths: `/dead` answers 404, `/forbidden` 403, `/throttled` 429, `/flaky` 503 on the first request only, and `/gone-then-forbidden` 404 then 403.
-    `/hangup` closes the connection without answering, `/slow` answers after 0.25 seconds, and any other path answers 200.
+    `/garbled` answers with a line that is not HTTP, `/hangup` closes the connection without answering, `/slow` answers after 0.25 seconds, and any other path answers 200.
     """
 
     url: str
@@ -35,6 +35,9 @@ def stub() -> Iterator[Stub]:
             stub.user_agents.add(self.headers.get("User-Agent", ""))
             if self.path == "/slow":
                 time.sleep(0.25)
+            elif self.path == "/garbled":
+                self.wfile.write(b"garbled\r\n")
+                return
             elif self.path == "/hangup":
                 return
             elif self.path == "/gone-then-forbidden":

@@ -1,6 +1,7 @@
 """Check Markdown links: relative paths always, external URLs too with --online."""
 
 import argparse
+import http.client
 import re
 import urllib.error
 import urllib.request
@@ -70,10 +71,11 @@ def fetch_failure(url: str, timeout: float) -> Failure | None:
         except urllib.error.HTTPError as error:
             failure = Failure(error.code in REFUSALS, f"HTTP {error.code}")
         except urllib.error.URLError as error:
-            failure = Failure(False, str(error.reason))
-        # OSError also covers TimeoutError.
-        except (OSError, ValueError) as error:
-            failure = Failure(False, str(error))
+            failure = Failure(refused=False, reason=str(error.reason))
+        # OSError also covers TimeoutError; HTTPException covers a reply that is not valid HTTP.
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            # Some messages quote the server's line ending; keep the report to one line.
+            failure = Failure(refused=False, reason=" ".join(str(error).split()))
     return failure
 
 

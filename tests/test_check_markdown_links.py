@@ -115,6 +115,13 @@ def test_online_url_that_hangs_up_is_dead(tmp_path: Path, run: Run, stub: Stub) 
     assert result.stdout == f"README.md:1: dead link {stub.url}/hangup (Remote end closed connection without response)\n"
 
 
+def test_online_url_that_answers_with_something_other_than_http_is_dead(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[garbled]({stub.url}/garbled)\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 1
+    assert result.stdout == f"README.md:1: dead link {stub.url}/garbled (garbled)\n"
+
+
 def test_online_url_that_cannot_be_connected_to_is_dead(tmp_path: Path, run: Run) -> None:
     # Bound but not listening, so nothing else can take the port and every connection fails.
     with socket.socket() as closed:
