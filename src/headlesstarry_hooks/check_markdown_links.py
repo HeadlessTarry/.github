@@ -87,6 +87,16 @@ def online_failures(pending: list[Link], timeout: float) -> list[tuple[Link, Fai
     return [(link, failure) for link in pending if (failure := failures[link.target])]
 
 
+def report_online_failures(pending: list[Link], timeout: float) -> bool:
+    """Print each pending link whose URL did not answer; True when any of them is dead."""
+    dead = False
+    for link, failure in online_failures(pending, timeout):
+        label = "unverified" if failure.refused else "dead"
+        print(f"{link.file}:{link.line}: {label} link {link.target} ({failure.reason})")
+        dead = dead or not failure.refused
+    return dead
+
+
 def main(argv: list[str] | None = None) -> int:
     """Check the Markdown files named in argv (default: the command line); 1 when a link is broken or dead, 0 otherwise."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -114,10 +124,5 @@ def main(argv: list[str] | None = None) -> int:
             elif WEB.match(link.target):
                 pending.append(link._replace(file=name))
 
-    for link, failure in online_failures(pending, args.timeout):
-        if failure.refused:
-            print(f"{link.file}:{link.line}: unverified link {link.target} ({failure.reason})")
-        else:
-            print(f"{link.file}:{link.line}: dead link {link.target} ({failure.reason})")
-            failed = True
-    return 1 if failed else 0
+    dead = report_online_failures(pending, args.timeout)
+    return 1 if failed or dead else 0
