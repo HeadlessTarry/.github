@@ -1,4 +1,5 @@
 import shutil
+import socket
 import subprocess
 import urllib.error
 import urllib.request
@@ -75,7 +76,7 @@ def test_online_reports_dead_urls_after_one_retry_and_keeps_good_ones(tmp_path: 
     write(tmp_path / "README.md", f"[ok]({stub.url}/ok)\n[dead]({stub.url}/dead)\n[flaky]({stub.url}/flaky)\n[gone](missing.md)\n")
     result = run(tmp_path, "--online", "README.md")
     assert result.returncode == 1
-    assert f"README.md:2: dead link {stub.url}/dead" in result.stdout
+    assert f"README.md:2: dead link {stub.url}/dead (HTTP 404)\n" in result.stdout
     assert "README.md:4: broken link missing.md" in result.stdout
     assert len(result.stdout.splitlines()) == 2  # the reachable and the flaky URL pass
     assert stub.hits["/dead"] == 2
@@ -95,7 +96,56 @@ def test_online_timing_out_url_fails(tmp_path: Path, run: Run, stub: Stub) -> No
     write(tmp_path / "README.md", f"[slow]({stub.url}/slow)\n")
     result = run(tmp_path, "--online", "--timeout", "0.08", "README.md")
     assert result.returncode == 1
-    assert f"dead link {stub.url}/slow" in result.stdout
+    assert result.stdout == f"README.md:1: dead link {stub.url}/slow (timed out)\n"
+
+
+@pytest.mark.parametrize(("path", "status"), [("/forbidden", 403), ("/throttled", 429)])
+def test_online_refused_url_is_unverified_and_passes(tmp_path: Path, run: Run, stub: Stub, path: str, status: int) -> None:
+    write(tmp_path / "README.md", f"ok\n[refused]({stub.url}{path})\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 0
+    assert result.stdout == f"README.md:2: unverified link {stub.url}{path} (HTTP {status})\n"
+    assert stub.hits[path] == 2
+
+
+def test_online_url_that_hangs_up_is_dead(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[hangup]({stub.url}/hangup)\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 1
+    assert result.stdout == f"README.md:1: dead link {stub.url}/hangup (Remote end closed connection without response)\n"
+
+
+def test_online_url_that_answers_with_something_other_than_http_is_dead(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[garbled]({stub.url}/garbled)\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 1
+    assert result.stdout == f"README.md:1: dead link {stub.url}/garbled (garbled)\n"
+
+
+def test_online_url_that_cannot_be_connected_to_is_dead(tmp_path: Path, run: Run) -> None:
+    # Bound but not listening, so nothing else can take the port and every connection fails.
+    with socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{closed.getsockname()[1]}/"
+        write(tmp_path / "README.md", f"[closed]({url})\n")
+        result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 1
+    assert result.stdout.startswith(f"README.md:1: dead link {url} (")
+    assert "urlopen error" not in result.stdout
+
+
+def test_online_prints_unverified_and_dead_links_together_and_fails(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[refused]({stub.url}/forbidden)\n[dead]({stub.url}/dead)\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 1
+    assert result.stdout == (f"README.md:1: unverified link {stub.url}/forbidden (HTTP 403)\nREADME.md:2: dead link {stub.url}/dead (HTTP 404)\n")
+
+
+def test_online_last_attempt_decides_how_a_url_is_reported(tmp_path: Path, run: Run, stub: Stub) -> None:
+    write(tmp_path / "README.md", f"[changed]({stub.url}/gone-then-forbidden)\n")
+    result = run(tmp_path, "--online", "README.md")
+    assert result.returncode == 0
+    assert result.stdout == f"README.md:1: unverified link {stub.url}/gone-then-forbidden (HTTP 403)\n"
 
 
 @pytest.fixture
@@ -141,7 +191,7 @@ def test_online_still_fetches_urls_that_are_not_headlesstarry_github_urls(tmp_pa
     write(tmp_path / "README.md", f"[other]({url})\n")
     result = run(tmp_path, "--online", "README.md")
     assert result.returncode == 1
-    assert result.stdout == f"README.md:1: dead link {url}\n"
+    assert result.stdout == f"README.md:1: dead link {url} (HTTP 404)\n"
     assert fetched_urls == [url, url]  # one retry
 
 
