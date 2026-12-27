@@ -6,7 +6,7 @@ This repo publishes the pre-commit hooks that every `HeadlessTarry` repo runs, i
 | --- | --- | --- |
 | `commit-msg-format` | commit message | The summary line is `type: Summary`, with `type` one of `feat`, `fix`, `docs` or `chore`. A scope, as in `feat(x): ...`, fails |
 | `check-markdown-links` | commit | Every relative link in a Markdown file resolves on disk. Links inside code fences, pure `#anchor` links and any link with a URI scheme (`https:`, `mailto:`) are skipped |
-| `check-markdown-links-online` | manual | The same check, plus every external `http(s)` URL responds. Each URL is fetched once, with one retry. A `github.com/HeadlessTarry/...` URL is not fetched: it is printed as `skipped link` and never fails, because GitHub answers 404 to an anonymous request for a private repo and only a token could check it |
+| `check-markdown-links-online` | manual | The same check, plus every external `http(s)` URL responds. Each URL is fetched once, with one retry, and the last attempt decides the result. A 403 or 429 means that the site refused the request: it is printed as `unverified link` with the status and never fails. Any other HTTP error, a timeout or a connection failure is printed as `dead link` with the reason, and fails. A `github.com/HeadlessTarry/...` URL is not fetched: it is printed as `skipped link` and never fails, because GitHub answers 404 to an anonymous request for a private repo and only a token could check it |
 
 The link checker is the `check-markdown-links` console script from this repo's `headlesstarry-hooks` package, in [src/headlesstarry_hooks/](../src/headlesstarry_hooks/). It needs Python 3.14 or later; prek refuses to install it on an older interpreter.
 

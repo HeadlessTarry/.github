@@ -2,6 +2,7 @@
 
 import argparse
 import re
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,12 +19,19 @@ WEB = re.compile(r"^https?://", re.IGNORECASE)
 HEADLESSTARRY_GITHUB = re.compile(r"^https?://github\.com/HeadlessTarry(?:[/?#]|$)", re.IGNORECASE)
 DEFAULT_TIMEOUT = 5.0
 USER_AGENT = "Mozilla/5.0 (compatible; headlesstarry-link-check)"
+# The site refused the automated request, which does not show that the page is gone.
+REFUSALS = frozenset({403, 429})
 
 
 class Link(NamedTuple):
     file: str
     line: int
     target: str
+
+
+class Failure(NamedTuple):
+    refused: bool
+    reason: str
 
 
 def links(path: Path) -> list[Link]:
@@ -50,30 +58,35 @@ def broken_links(path: Path) -> list[Link]:
     return broken
 
 
-def reachable(url: str, timeout: float) -> bool:
-    """Fetch the URL with the standard library; one retry after a failure."""
+def fetch_failure(url: str, timeout: float) -> Failure | None:
+    """Fetch the URL, with one retry after a failure; None when it answers, else why the last attempt failed."""
     # S310 (URL scheme audit) is suppressed below: main() fetches only http(s) URLs, see WEB.
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
+    failure = None
     for _attempt in range(2):
         try:
             with urllib.request.urlopen(request, timeout=timeout):  # noqa: S310
-                return True
-        # OSError also covers urllib.error.URLError and TimeoutError.
-        except OSError, ValueError:
-            continue
-    return False
+                return None
+        except urllib.error.HTTPError as error:
+            failure = Failure(error.code in REFUSALS, f"HTTP {error.code}")
+        except urllib.error.URLError as error:
+            failure = Failure(False, str(error.reason))
+        # OSError also covers TimeoutError.
+        except (OSError, ValueError) as error:
+            failure = Failure(False, str(error))
+    return failure
 
 
-def online_failures(pending: list[Link], timeout: float) -> list[Link]:
-    """The pending links whose URL is not reachable; each URL is fetched once."""
+def online_failures(pending: list[Link], timeout: float) -> list[tuple[Link, Failure]]:
+    """The pending links whose URL did not answer, each with why; each URL is fetched once."""
     urls = sorted({link.target for link in pending})
     with ThreadPoolExecutor(max_workers=8) as pool:
-        alive = dict(zip(urls, pool.map(lambda url: reachable(url, timeout), urls), strict=True))
-    return [link for link in pending if not alive[link.target]]
+        failures = dict(zip(urls, pool.map(lambda url: fetch_failure(url, timeout), urls), strict=True))
+    return [(link, failure) for link in pending if (failure := failures[link.target])]
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Check the Markdown files named in argv (default: the command line); 0 when every link is fine, 1 otherwise."""
+    """Check the Markdown files named in argv (default: the command line); 1 when a link is broken or dead, 0 otherwise."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--online", action="store_true", help="also fetch external http(s) URLs")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="seconds per fetch attempt")
@@ -99,7 +112,10 @@ def main(argv: list[str] | None = None) -> int:
             elif WEB.match(link.target):
                 pending.append(link._replace(file=name))
 
-    for link in online_failures(pending, args.timeout):
-        print(f"{link.file}:{link.line}: dead link {link.target}")
-        failed = True
+    for link, failure in online_failures(pending, args.timeout):
+        if failure.refused:
+            print(f"{link.file}:{link.line}: unverified link {link.target} ({failure.reason})")
+        else:
+            print(f"{link.file}:{link.line}: dead link {link.target} ({failure.reason})")
+            failed = True
     return 1 if failed else 0
