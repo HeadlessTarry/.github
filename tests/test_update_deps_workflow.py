@@ -7,16 +7,15 @@ It succeeds only when the call exempts that package with `--exclude-newer-packag
 """
 
 import os
-import shutil
 import subprocess
 import sys
-import textwrap
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "update-deps.yml"
+from tests.workflow_steps import BASH, step_script
+
 STEP_NAME = "Upgrade dependencies behind the cooldown"
 COOLDOWN_DAYS = 20
 
@@ -38,24 +37,7 @@ if [[ "$*" == *--exclude-newer\\ * ]]; then
 fi
 """
 
-# The `bash` first on PATH, not the one Windows finds first (the WSL stub in System32).
-BASH = shutil.which("bash")
-
 pytestmark = pytest.mark.skipif(BASH is None, reason="the workflow step runs under bash")
-
-
-def step_script() -> str:
-    """The step's `run:` block, as the runner would hand it to bash."""
-    lines = WORKFLOW.read_text(encoding="utf-8").splitlines()
-    name_line = next(i for i, line in enumerate(lines) if "- name:" in line and STEP_NAME in line)
-    run_line = next(i for i in range(name_line, len(lines)) if lines[i].strip() == "run: |")
-    run_indent = len(lines[run_line]) - len(lines[run_line].lstrip())
-    body: list[str] = []
-    for line in lines[run_line + 1 :]:
-        if line.strip() and len(line) - len(line.lstrip()) <= run_indent:
-            break
-        body.append(line)
-    return textwrap.dedent("\n".join(body))
 
 
 def stamp(days_ago: float) -> str:
@@ -94,7 +76,7 @@ def run_step(tmp_path: Path, packages: list[str], needs_exemption: list[str]) ->
         "STUB_LOG": str(log),
         "STUB_NEEDS_EXEMPTION": ",".join(needs_exemption),
     }
-    result = subprocess.run([BASH or "bash", "-e", "-c", step_script()], cwd=workspace, env=env, capture_output=True, text=True, encoding="utf-8", check=False)
+    result = subprocess.run([BASH or "bash", "-e", "-c", step_script("update-deps.yml", STEP_NAME)], cwd=workspace, env=env, capture_output=True, text=True, encoding="utf-8", check=False)
     return result, log.read_text(encoding="utf-8").splitlines()
 
 
