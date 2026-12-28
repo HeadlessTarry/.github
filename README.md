@@ -10,7 +10,7 @@ The shared GitHub configuration for the `HeadlessTarry` organization: reusable w
 
 | Path | Holds |
 | --- | --- |
-| [`.github/workflows/auto-merge.yml`](.github/workflows/auto-merge.yml) | The reusable workflow that approves and enables auto-merge for Dependabot PRs. Each org repo runs it from a final `auto-merge` job in its `ci.yml`, after `🚦 Required Checks` succeeds. |
+| [`.github/workflows/auto-merge.yml`](.github/workflows/auto-merge.yml) | The reusable workflow that approves and enables auto-merge for Dependabot PRs, and updates the next one that is behind after each push to `main`. Each org repo runs it from a final `auto-merge` job in its `ci.yml`, after `🚦 Required Checks` succeeds. |
 | [`.github/workflows/update-deps.yml`](.github/workflows/update-deps.yml) | The reusable workflow that refreshes `uv.lock` behind the 20-day cooldown and opens or updates one PR for manual review. Each Python repo runs it from a weekly caller workflow. |
 | [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml), [`src/headlesstarry_hooks/`](src/headlesstarry_hooks/) | The shared pre-commit hooks every org repo pins, and the Markdown link checker behind them |
 | [`org-settings/`](org-settings/) | The org rulesets, as JSON payloads |
@@ -40,6 +40,6 @@ A repository that needs a different policy adds its own copy, which replaces the
 
 - Callers reference a reusable workflow by **full commit SHA**, not a branch name, so a compromised `main` branch does not reach other repos.
 - Dependabot raises PRs to bump that SHA when a workflow changes, and those PRs go through the auto-merge workflow at the old pinned version.
-- Every auto-merge caller runs it from `pull_request`, never `pull_request_target`, which GitHub blocks by default in public repos. The workflow holds an App token that can approve and merge, so it never checks out or runs pull request code. The `auto-merge-never-runs-pr-code` hook enforces this.
+- Every auto-merge caller runs it from `pull_request` and `push`, never `pull_request_target`, which GitHub blocks by default in public repos. The workflow holds an App token that can approve and merge, so it never checks out or runs pull request code. The `auto-merge-never-runs-pr-code` hook enforces this.
 - The lockfile refresh workflow pushes and opens PRs with the `headlesstarry-auto-prs` App token, never `GITHUB_TOKEN`, and never approves or auto-merges its own PR.
 - The org rulesets require a reviewed pull request and passing checks for every change to `main` (see [docs/org-settings.md](docs/org-settings.md)).
