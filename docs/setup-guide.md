@@ -26,7 +26,7 @@ Add a final `auto-merge` job to your repository's `.github/workflows/ci.yml`, af
       AUTO_PRS_PRIVATE_KEY: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
 ```
 
-This matches the caller in the "CI" section of the Baseline (`docs/golden-path/baseline.md` in `HeadlessTarry/Token-Effort`). The job runs inside the `pull_request` run of `ci.yml`, not `pull_request_target`: GitHub blocks `pull_request_target` by default in public repositories, and `pull_request` is the lower-risk trigger. It starts only after `🚦 Required Checks` succeeds, so a pull request with failing or cancelled checks is never approved or auto-merged. On a push to `main` the reusable workflow's own condition skips it.
+This matches the caller in the "CI" section of the Baseline (`docs/golden-path/baseline.md` in `HeadlessTarry/Token-Effort`). The job runs inside the `pull_request` run of `ci.yml`, not `pull_request_target`: GitHub blocks `pull_request_target` by default in public repositories, and `pull_request` is the lower-risk trigger. It starts only after `🚦 Required Checks` succeeds, so a pull request with failing or cancelled checks is never approved or auto-merged. On a push to `main` it updates the next Dependabot PR that is behind instead (see [How open PRs stay up to date](#-how-open-prs-stay-up-to-date)), so `ci.yml` must also run on pushes to `main`.
 
 If `ci.yml` has a SonarQube scan job, make `🚦 Required Checks` cover Sonar's verdict: give the job `timeout-minutes: 5` and pass `-Dsonar.qualitygate.wait=${{ github.event_name == 'pull_request' }}` as the scan action's `args`. If the verdict arrives after the cap, use **Re-run failed jobs**.
 
@@ -94,6 +94,14 @@ The **Require a pull request before merging** rule is sufficient to prevent dire
 4. Verify the PR is either merged already or shows "Auto-merge enabled" with the squash merge strategy. When the PR is already mergeable, `gh pr merge --auto` merges it immediately without enabling auto-merge, so both outcomes are correct
 5. If the PR shows "Auto-merge enabled", confirm it is merged automatically after all required checks pass
 
+## 🔁 How open PRs stay up to date
+
+The **Required Checks** ruleset needs an up-to-date branch, but GitHub's auto-merge never updates one, and Dependabot rebases a PR by itself only when it conflicts. So after every push to `main` with green checks, the **Update Next PR** job merges `main` into one Dependabot PR: the least recently updated one that has auto-merge enabled and is behind. CI runs again, the PR merges, and that merge is the push that updates the next PR.
+
+- The earlier approval still counts, because the update does not change the PR's diff.
+- A PR that conflicts with `main` is skipped, because Dependabot rebases it.
+- If the updated PR's checks fail, the queue waits for the next push to `main`, which updates a different PR.
+
 ## 🔧 Troubleshooting
 
 ### "GitHub Actions is not permitted to approve pull requests"
@@ -125,7 +133,7 @@ The **Restrict updates** rule is enabled on the ruleset targeting `main`. This r
 
 ### Auto-merge job skipped
 
-The `auto-merge` job runs only after `🚦 Required Checks` succeeds, so it is skipped when that job failed or was cancelled. The reusable workflow also skips the job when `dependabot[bot]` did not open the PR (`github.event.pull_request.user.login`), which covers human PRs and pushes to `main`.
+The `auto-merge` job runs only after `🚦 Required Checks` succeeds, so it is skipped when that job failed or was cancelled. The reusable workflow also skips the job when `dependabot[bot]` did not open the PR (`github.event.pull_request.user.login`), which covers human PRs. On a push to `main` only the **Update Next PR** job runs.
 
 When a human pushes a fix to a Dependabot PR's branch, green CI still enables auto-merge, but the bot does not approve. The step runs only when `dependabot[bot]` sent the event (`github.event.sender.login`). That push also dismisses the earlier approval, because the org review ruleset dismisses stale reviews, so the PR needs a human approval before it merges.
 
@@ -137,6 +145,7 @@ Verify that:
 
 - The PR shows an approval from `headlesstarry-auto-prs[bot]`
 - Your CI emits `🚦 Required Checks`, and it and `SonarCloud Code Analysis` have passed on an up-to-date branch
+- The last CI run on `main` passed, and its **Update Next PR** job did not report that GitHub refused the update. To restart a stalled queue, click **Update branch** on one PR
 - **Restrict updates** is not enabled on any ruleset targeting `main`
 - **Allow auto-merge** is enabled in repository settings
 

@@ -47,3 +47,53 @@ jobs:
         run: |
           gh pr merge --auto --squash "${{ github.event.pull_request.number }}" \
             --repo "${{ github.repository }}"
+
+  update-next:
+    name: ⏫ Update Next PR
+    runs-on: ubuntu-latest
+    # The checks ruleset needs an up-to-date branch, and auto-merge never updates
+    # one, so each push to the default branch would strand the other open PRs.
+    # Updating one PR at a time is enough: its merge is the next push.
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    steps:
+      - name: 🔑 Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: Iv23liT5Oy9FpiQO3aBg
+          private-key: ${{ secrets.AUTO_PRS_PRIVATE_KEY }}
+          # Only what updating a PR branch needs.
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: ⏫ Update the next Dependabot PR that is behind
+        # The App's token, not GITHUB_TOKEN, whose pushes never start CI.
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          # Least recently updated first, so a PR that turned red after its update goes to the back of the queue.
+          prs="$(gh pr list --repo "$REPO" --author app/dependabot --base "$BASE" --state open --limit 100 \
+            --json number,headRefOid,updatedAt,autoMergeRequest \
+            --jq 'map(select(.autoMergeRequest != null)) | sort_by(.updatedAt) | .[] | "\(.number) \(.headRefOid)"')"
+          refused=0
+          while read -r number sha; do
+            [[ -n "$number" ]] || continue
+            behind_by="$(gh api "repos/$REPO/compare/$BASE...$sha" --jq .behind_by)"
+            [[ "$behind_by" != 0 ]] || continue
+            if error="$(gh api -X PUT "repos/$REPO/pulls/$number/update-branch" -f expected_head_sha="$sha" 2>&1 >/dev/null)"; then
+              echo "Updated #$number, which was $behind_by commits behind $BASE."
+              break
+            fi
+            case "$error" in
+            *"merge conflict"* | *"expected head sha"*)
+              echo "::notice::Skipped #$number, which Dependabot rebases itself: $error"
+              ;;
+            *)
+              echo "::error::GitHub refused to update #$number: $error"
+              refused=1
+              ;;
+            esac
+          done <<<"$prs"
+          exit "$refused"
