@@ -44,6 +44,7 @@ These hooks run at other stages:
 `run_checks.sh` ends with `pytest`, which fails below 90% coverage of `src/headlesstarry_hooks/` and writes `coverage.xml` for SonarQube.
 
 - `tests/test_check_markdown_links.py` runs the link checker against a local HTTP stub, never the internet.
+- `tests/test_auto_merge_workflow.py` and `tests/test_update_deps_workflow.py` run a reusable workflow's inline script against a fake `gh` or `uv`. The first needs `jq` on `PATH` and is skipped without it.
 - `tests/test_shared_hooks.py` runs each shared hook through `prek try-repo`, as a consuming repo would. It builds the hook's Python environment, so it takes about ten seconds.
 
 ## ➕ Adding a Hook
